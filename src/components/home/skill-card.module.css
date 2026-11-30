@@ -8,17 +8,11 @@
 }
 
 .name {
-  font-size: clamp(11.5px, 8.6cqi, 13px);
+  font-size: clamp(0.75rem, 9.2cqi, 0.8125rem);
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
   text-wrap: balance;
-}
-
-@media (min-width: 1000px) and (max-width: 1100px) and (min-height: 1100px) and (min-aspect-ratio: 74/100) and (max-aspect-ratio: 5/4) {
-  .name {
-    font-size: clamp(0.71875rem, 8.6cqi, 0.8125rem);
-  }
 }
 
 @media (min-width: 1340px) and (max-width: 1390px) and (min-height: 900px) and (max-height: 1050px) and (orientation: landscape),
