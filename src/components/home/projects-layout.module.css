@@ -334,6 +334,13 @@
   color: var(--repo-muted);
 }
 
+@media (pointer: coarse) {
+  .recentCard a.repoGlyph {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
+
 .repoPath {
   display: flex;
   flex: 1;
