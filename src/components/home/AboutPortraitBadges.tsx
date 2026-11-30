@@ -28,7 +28,7 @@ export function AboutPortraitBadges({
           </IconTile>
           <span>
             <span className="block text-xs font-semibold text-white">GitHub</span>
-            <span className="block text-[11px] text-white/75">
+            <span className="block text-xs text-white/75">
               {repos} repos · {stars} stars
             </span>
           </span>
@@ -41,7 +41,7 @@ export function AboutPortraitBadges({
           </IconTile>
           <span>
             <span className="block text-xs font-semibold text-white">Available</span>
-            <span className="block text-[11px] text-white/75">{note}</span>
+            <span className="block text-xs text-white/75">{note}</span>
           </span>
         </p>
       )}

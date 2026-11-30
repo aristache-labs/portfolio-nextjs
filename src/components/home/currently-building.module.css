@@ -43,7 +43,7 @@
   gap: 7px;
   color: var(--brand-mid);
   font-family: var(--font-geist-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -61,7 +61,7 @@
   align-self: start;
   color: var(--muted);
   font-family: var(--font-geist-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-align: right;
   white-space: nowrap;
@@ -70,6 +70,7 @@
 .tag {
   grid-area: tag;
   justify-self: start;
+  font-size: 12px;
 }
 
 .title {
@@ -209,11 +210,6 @@
 
   .label {
     gap: 6px;
-    font-size: 11px;
-  }
-
-  .date {
-    font-size: 11px;
   }
 
   .title {
@@ -227,7 +223,7 @@
 
   .action {
     padding: 4px 10px;
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
