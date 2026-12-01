@@ -99,6 +99,11 @@
 }
 
 @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023px) and (max-height: 500px) {
+  .name,
+  .percent {
+    font-size: 12px;
+  }
+
   .card {
     padding-block: 6px;
   }
