@@ -589,7 +589,7 @@
     margin-bottom: 1rem;
     margin-inline: auto;
     text-align: center;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
   }
 
@@ -1242,10 +1242,11 @@
   }
 }
 
-/* The landscape-phone root is 10-13px, so 0.75rem would render the role line at 7.5-9.75px. */
+/* The smaller landscape root would otherwise shrink these labels below 12px. */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .specialization {
-    font-size: max(0.75rem, 10px);
+  .specialization,
+  .scrollCue > span:last-child {
+    font-size: 12px;
   }
 }
 
