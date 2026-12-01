@@ -194,7 +194,7 @@ export function Footer({
                 {heroTagline && (
                   <p className="mt-2 max-w-[290px] sm:mt-2.5">
                     <span
-                      className={`${layout.tagline} border-border bg-background/40 text-muted inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] tracking-[0.18em] uppercase backdrop-blur-sm`}
+                      className={`${layout.tagline} border-border bg-background/40 text-muted inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[12px] tracking-[0.18em] uppercase backdrop-blur-sm`}
                     >
                       {heroTagline}
                     </span>

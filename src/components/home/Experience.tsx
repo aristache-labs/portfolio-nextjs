@@ -453,7 +453,9 @@ function CurrentRole({
             >
               {role.period}
             </p>
-            <p className="text-foreground/80 mt-1.5 text-sm">{role.org}</p>
+            <p className="text-foreground/80 mt-1.5 text-sm [@media(orientation:landscape)_and_(max-height:500px)_and_(pointer:coarse)]:text-[12px]">
+              {role.org}
+            </p>
           </m.div>
         </AnimatePresence>
       </div>
