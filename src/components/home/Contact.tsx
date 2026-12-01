@@ -650,7 +650,7 @@ export function Contact({
                 onChange={(event) => setWebsite(event.target.value)}
               />
             </div>
-            <p className="text-muted mt-4 text-xs leading-relaxed">
+            <p className={`${formCss.privacyNote} text-muted mt-4 text-xs leading-relaxed`}>
               Read the{" "}
               <Link
                 href="/privacy"

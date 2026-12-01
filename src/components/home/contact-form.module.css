@@ -40,6 +40,10 @@
 
 /* Keep field text independent of the compact root size to prevent focus zoom on phones. */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .privacyNote {
+    font-size: 12px;
+  }
+
   .field :is(input, textarea, [role="combobox"]) {
     font-size: 16px;
     line-height: 1.35;
