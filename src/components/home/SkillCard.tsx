@@ -211,7 +211,7 @@ export function SkillCard({
             ref={label}
             aria-hidden
             style={{ minWidth: `${String(percent).length + 1}ch` }}
-            className="text-foreground/80 shrink-0 text-right font-mono text-xs tabular-nums"
+            className={`${styles.percent} text-foreground/80 shrink-0 text-right font-mono text-xs tabular-nums`}
           >
             {percent}%
           </span>
