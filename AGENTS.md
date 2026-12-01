@@ -112,7 +112,8 @@ bun run check:vitals    # per-route JS payload and TTFB budgets
 - **Never use em-dashes.** Use a hyphen instead. This applies to code comments, commit messages, and prose.
 - Markdown prose is never hard-wrapped: one line per paragraph and per list item. Do not re-wrap these files to a column.
 - New words go in `cspell.json`, which the gate checks over `src/`, `scripts/` and root markdown. **`src/db/seed.ts` is excluded on purpose**: it is sample content, so its testimonial authors and employer names churn freely, and listing them turned the dictionary into a registry of throwaway data. Do not add seed-only names back - change the seed instead. Names that are part of the site's real identity (`Cristache`, `Adrian`, `aristache`, all in `src/lib/seo/site.ts` and elsewhere) do belong in the dictionary.
-- The PR title becomes the squash commit message. `master` is protected: PR required, squash-only merges, admins may self-merge.
+- Use `codex/work` as the only working branch. Reuse it for every change and sync it with `origin/master` before starting new work. Do not create per-task branches.
+- Open pull requests from `codex/work` into `master` when requested. Adrian reviews and squash-merges those pull requests himself after verification. Do not merge, enable auto-merge, or push directly to `master`. The PR title becomes the squash commit message.
 
 ## Versioning and release
 
