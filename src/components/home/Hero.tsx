@@ -146,6 +146,9 @@ export function Hero({
   const touchLandscape = useMediaQuery(HERO_LANDSCAPE_PIN_QUERY);
   const portraitPhone = useMediaQuery(PORTRAIT_PHONE_QUERY);
   const touchLandscapeRefresh = useMediaQuery(TOUCH_LANDSCAPE_QUERY);
+  const inlineScrollCue = useMediaQuery(
+    `${TOUCH_LANDSCAPE_QUERY} and (max-width: 1024px) and (max-height: 500px)`,
+  );
   const delayedPullRefresh = portraitPhone || touchLandscapeRefresh;
   const touchScene = (touchLandscape || portraitPhone) && mode !== "static" && transitionToAbout;
   const stopAnchorScroll = useRef<(() => void) | undefined>(undefined);
@@ -340,6 +343,20 @@ export function Hero({
       setPlaying(false);
     }
   };
+
+  const renderScrollCue = (className: string) => (
+    <a
+      href="#about"
+      onClick={(event) => navigateToSection(event, "about")}
+      className={`${styles.sceneControl} ${styles.scrollCue} text-foreground/50 hover:text-foreground flex items-center gap-2 ${className}`}
+      aria-label="Scroll to explore About"
+    >
+      <span className="border-foreground/25 flex h-10 w-6 items-start justify-center rounded-full border p-1.5 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-4 [@media(max-height:500px)]:p-1">
+        <span className="animate-scroll-dot h-2 w-1 rounded-full bg-(--brand-bright)" />
+      </span>
+      <span className="text-xs tracking-wide">Scroll to explore</span>
+    </a>
+  );
 
   return (
     <section
@@ -584,23 +601,16 @@ export function Hero({
                   {social.platform}
                 </a>
               ))}
+              {transitionToAbout && inlineScrollCue && renderScrollCue(styles.landscapeCue)}
             </div>
           </div>
         </div>
 
-        {transitionToAbout && (
-          <a
-            href="#about"
-            onClick={(event) => navigateToSection(event, "about")}
-            className={`${styles.sceneControl} ${styles.scrollCue} text-foreground/50 hover:text-foreground relative z-10 mb-[8.5rem] flex flex-col items-center gap-2 self-center md:absolute md:bottom-6 md:left-1/2 md:mb-0 md:-translate-x-1/2 [@media(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-width:1024px)_and_(max-height:500px)]:-translate-y-10`}
-            aria-label="Scroll to explore About"
-          >
-            <span className="border-foreground/25 flex h-10 w-6 items-start justify-center rounded-full border p-1.5 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-4 [@media(max-height:500px)]:p-1">
-              <span className="animate-scroll-dot h-2 w-1 rounded-full bg-(--brand-bright)" />
-            </span>
-            <span className="text-xs tracking-wide">Scroll to explore</span>
-          </a>
-        )}
+        {transitionToAbout &&
+          !inlineScrollCue &&
+          renderScrollCue(
+            "relative z-10 mb-[8.5rem] flex-col self-center md:absolute md:bottom-6 md:left-1/2 md:mb-0 md:-translate-x-1/2 [@media(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-width:1024px)_and_(max-height:500px)]:-translate-y-10",
+          )}
       </div>
     </section>
   );
