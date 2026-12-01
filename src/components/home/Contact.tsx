@@ -527,7 +527,7 @@ export function Contact({
                 <IconTile size="sm">
                   <RadioTower className="size-3.5" {...ICON_PROPS} />
                 </IconTile>
-                <span className="font-mono text-[11.5px] tracking-[0.3em] text-white/70">
+                <span className="font-mono text-[12px] tracking-[0.3em] text-white/70">
                   SEND A MESSAGE
                 </span>
               </div>
@@ -668,7 +668,7 @@ export function Contact({
                 disabled={status === "submitting"}
                 variant="primary"
                 size="md"
-                className="group w-full rounded-xl py-2.5 shadow-[0_6px_18px_-10px_rgb(var(--brand-deep-rgb)/0.5)] disabled:pointer-events-none pointer-coarse:min-h-11"
+                className="group w-full rounded-xl py-2.5 shadow-[0_6px_18px_-10px_rgb(var(--brand-deep-rgb)/0.5)] disabled:pointer-events-none pointer-coarse:min-h-11 [@media(orientation:landscape)_and_(max-height:500px)_and_(pointer:coarse)]:text-[12px]"
               >
                 {status === "submitting" ? (
                   <>

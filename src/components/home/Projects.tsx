@@ -96,6 +96,7 @@ export function Projects({
             href={GITHUB_PROFILE}
             variant="secondary"
             size="md"
+            className="[@media(orientation:landscape)_and_(max-height:500px)_and_(pointer:coarse)]:text-[12px]"
             target="_blank"
             rel="noopener noreferrer"
             leftIcon={<ArrowUpRight className="size-4" aria-hidden />}

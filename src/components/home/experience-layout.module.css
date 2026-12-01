@@ -615,7 +615,7 @@
   padding-top: 0.85rem;
   color: var(--brand-bright);
   font-family: var(--font-geist-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   transition: color 200ms ease;
