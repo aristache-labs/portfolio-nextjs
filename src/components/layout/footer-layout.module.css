@@ -164,6 +164,13 @@
   }
 }
 
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1023px) and (max-height: 500px) {
+  .tagline,
+  .credit {
+    font-size: 12px;
+  }
+}
+
 @media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) {
   .resources nav {
     display: grid;
