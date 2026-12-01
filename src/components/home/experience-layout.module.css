@@ -209,6 +209,10 @@
 }
 
 @media (orientation: landscape) and (pointer: coarse) and (max-width: 1023px) and (max-height: 500px) {
+  .period {
+    font-size: 12px;
+  }
+
   .section {
     --experience-entry-x: 28px;
     --experience-entry-y: 0px;

@@ -448,7 +448,9 @@ function CurrentRole({
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
-            <p className="font-mono text-xs tracking-[0.18em] text-(--period) uppercase">
+            <p
+              className={`${styles.period} font-mono text-xs tracking-[0.18em] text-(--period) uppercase`}
+            >
               {role.period}
             </p>
             <p className="text-foreground/80 mt-1.5 text-sm">{role.org}</p>
