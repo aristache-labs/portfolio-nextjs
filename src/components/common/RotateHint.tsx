@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useHydratedPathname } from "@/hooks/useHydratedPathname";
-import { PORTRAIT_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { PORTRAIT_PHONE_QUERY, TOUCH_LANDSCAPE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import styles from "./rotate-hint.module.css";
 
 const SEEN_KEY = "aristache:rotate-hint";
@@ -42,16 +42,27 @@ type Phase = "showing" | "leaving" | "gone";
 
 /**
  * Portrait phones, first homepage visit of the session: a full-screen blurred overlay above the
- * hero suggests turning the phone sideways, with a small phone that tips over and shows the
- * same picture wider. It lasts about six seconds and vanishes the instant the visitor touches,
+ * hero suggests turning the phone sideways, unless landscape was already seen in this session.
+ * It lasts about six seconds and vanishes the instant the visitor touches,
  * scrolls or presses anything. Input stays blocked until the overlay has completely disappeared.
  */
 export default function RotateHint({ everyVisit = SHOW_EVERY_VISIT }: { everyVisit?: boolean }) {
   const onHomepage = useHydratedPathname() === "/";
   const portraitPhone = useMediaQuery(`${PORTRAIT_PHONE_QUERY} and (pointer: coarse)`);
+  const landscapeTouch = useMediaQuery(TOUCH_LANDSCAPE_QUERY);
   const [seenBefore] = useState(() => !everyVisit && alreadySeen());
   const [phase, setPhase] = useState<Phase>("showing");
-  const active = onHomepage && portraitPhone && !seenBefore && phase !== "gone";
+  const reachedLandscape = onHomepage && landscapeTouch;
+
+  // Keep the hint gone when the visitor rotates back, even if storage is unavailable.
+  if (reachedLandscape && phase !== "gone") setPhase("gone");
+
+  const active =
+    onHomepage && portraitPhone && !reachedLandscape && !seenBefore && phase !== "gone";
+
+  useEffect(() => {
+    if (reachedLandscape && !everyVisit) rememberSeen();
+  }, [reachedLandscape, everyVisit]);
 
   useEffect(() => {
     if (!active) return;
