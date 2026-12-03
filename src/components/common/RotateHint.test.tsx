@@ -2,13 +2,38 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { usePathname } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installMatchMedia } from "@/test/matchMedia";
-import { PORTRAIT_PHONE_QUERY } from "@/hooks/useMediaQuery";
+import { PORTRAIT_PHONE_QUERY, TOUCH_LANDSCAPE_QUERY } from "@/hooks/useMediaQuery";
 import RotateHint from "./RotateHint";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/") }));
 
 const PORTRAIT_TOUCH = `${PORTRAIT_PHONE_QUERY} and (pointer: coarse)`;
 const HINT = /rotate your device for the full experience/i;
+
+function mockOrientation(initialPortrait: boolean) {
+  let portrait = initialPortrait;
+  const media = new Map([
+    [PORTRAIT_TOUCH, new EventTarget()],
+    [TOUCH_LANDSCAPE_QUERY, new EventTarget()],
+  ]);
+  installMatchMedia().mockImplementation((query: string) => {
+    const target = media.get(query) ?? new EventTarget();
+    return {
+      get matches() {
+        return query === PORTRAIT_TOUCH ? portrait : query === TOUCH_LANDSCAPE_QUERY && !portrait;
+      },
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+    };
+  });
+
+  return (nextPortrait: boolean) => {
+    act(() => {
+      portrait = nextPortrait;
+      media.forEach((target) => target.dispatchEvent(new Event("change")));
+    });
+  };
+}
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -33,6 +58,41 @@ describe("RotateHint overlay", () => {
   it("never shows on screens that are not portrait touch phones", () => {
     installMatchMedia({ [PORTRAIT_TOUCH]: false });
     render(<RotateHint everyVisit={false} />);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it("does not show after opening the homepage in landscape and rotating back", () => {
+    const rotate = mockOrientation(false);
+    const { unmount } = render(<RotateHint />);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+
+    rotate(true);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+
+    unmount();
+    render(<RotateHint />);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it("does not replay the hint after a portrait-landscape-portrait round trip", () => {
+    const rotate = mockOrientation(true);
+    render(<RotateHint />);
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+
+    rotate(false);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+    rotate(true);
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it("keeps the hint hidden after landscape when storage is blocked", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is blocked", "SecurityError");
+    });
+    const rotate = mockOrientation(false);
+    render(<RotateHint />);
+
+    rotate(true);
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 

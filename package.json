@@ -1,6 +1,6 @@
 {
   "name": "portfolio-nextjs",
-  "version": "2.4.100",
+  "version": "2.4.101",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -H 192.168.1.104 -p 4000",
