@@ -6,8 +6,8 @@ on:
   pull_request:
     branches: [master]
   # The full e2e suite takes about 50 minutes, so it also runs every night on master.
-  schedule:
-    - cron: "0 3 * * *"
+  # schedule:
+  #  - cron: "0 3 * * *"
   workflow_dispatch:
 
 # A newer run on the same pull request replaces an older one that is still going. Runs on master
