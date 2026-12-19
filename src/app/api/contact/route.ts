@@ -74,5 +74,27 @@ export async function POST(req: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "Could not send the message." }, { status: 502 });
   }
+
+  // The inquiry was accepted. A failed acknowledgment must not prompt a duplicate submission.
+  try {
+    const confirmation = await resend.emails.send({
+      from: "Cristache Adrian <contact@aristache.dev>",
+      to: email,
+      replyTo: "contact@aristache.dev",
+      subject: "Thank you for reaching out to Aristache",
+      headers: { "Auto-Submitted": "auto-replied" },
+      text: [
+        "Hi,",
+        "Thank you for reaching out. I've received your message and will review it personally.",
+        "Best regards,\nCristache Adrian\nAristache | aristache.dev",
+      ].join("\n\n"),
+    });
+    if (confirmation.error) {
+      console.error("Contact confirmation rejected by Resend", confirmation.error.name);
+    }
+  } catch {
+    console.error("Contact confirmation request failed");
+  }
+
   return NextResponse.json({ ok: true });
 }
