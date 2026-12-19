@@ -55,7 +55,8 @@ describe("contact template delivery", () => {
     const response = await POST(request());
 
     expect(response.status).toBe(200);
-    expect(send).toHaveBeenCalledExactlyOnceWith({
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenNthCalledWith(1, {
       from: "Portfolio <mail@example.com>",
       to: "owner@example.com",
       replyTo: "alex@example.com",
@@ -70,6 +71,14 @@ describe("contact template delivery", () => {
             "Hello &lt;team&gt; &amp; &quot;Adrian&quot;!\nLet us discuss a project.",
         },
       },
+    });
+    expect(send).toHaveBeenNthCalledWith(2, {
+      from: "Cristache Adrian <contact@aristache.dev>",
+      to: "alex@example.com",
+      replyTo: "contact@aristache.dev",
+      subject: "Thank you for reaching out to Aristache",
+      headers: { "Auto-Submitted": "auto-replied" },
+      text: expect.stringContaining("I've received your message"),
     });
   });
 
@@ -88,14 +97,26 @@ describe("contact template delivery", () => {
     const response = await POST(request());
 
     expect(response.status).toBe(502);
+    expect(send).toHaveBeenCalledOnce();
     expect(await response.json()).toEqual({ error: "Could not send the message." });
+  });
+
+  it("keeps the successful submission when Resend rejects the confirmation", async () => {
+    send.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({
+      error: { name: "rate_limit_exceeded" },
+    });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(200);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("accepts a message at the template variable limit", async () => {
     const response = await POST(request({ ...validMessage, message: "a".repeat(2000) }));
 
     expect(response.status).toBe(200);
-    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("rejects content that exceeds the variable limit after escaping", async () => {
