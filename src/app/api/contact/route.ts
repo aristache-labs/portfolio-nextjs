@@ -6,6 +6,48 @@ import { contactSchema } from "@/lib/contact-schema";
 
 const limit = createDbRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000, prefix: "contact" });
 
+const confirmationMessage =
+  "Thank you for reaching out. I've received your message and will review it personally.";
+
+const confirmationHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .card { background-color:#080c0d !important; color:#dce5e6 !important; border-color:#243234 !important; border-top-color:#58e5d0 !important; }
+      .heading { color:#f5f7f7 !important; }
+      .accent { color:#58e5d0 !important; }
+      .footer { border-color:#243234 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;font-family:sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" class="card" width="560" cellspacing="0" cellpadding="0"
+        style="width:100%;max-width:560px;background-color:#f5f7f7;color:#243234;border:1px solid #dce5e6;border-top:3px solid #0f6e68;">
+        <tr><td style="padding:28px 28px 0;">
+          <p class="accent" style="margin:0;color:#0f6e68;font-size:13px;font-weight:bold;letter-spacing:2px;">ARISTACHE</p>
+        </td></tr>
+        <tr><td style="padding:24px 28px 28px;">
+          <h1 class="heading" style="margin:0 0 14px;color:#080c0d;font-family:Sora,sans-serif;font-size:28px;line-height:1.2;">Message received</h1>
+          <p style="margin:0 0 20px;font-size:16px;line-height:1.6;">${confirmationMessage}</p>
+          <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">If you have anything to add, you can reply directly to this email.</p>
+          <p style="margin:0;font-size:15px;line-height:1.6;">Best regards,<br><strong class="heading" style="color:#080c0d;">Cristache Adrian</strong></p>
+        </td></tr>
+        <tr><td class="footer" style="padding:16px 28px;border-top:1px solid #dce5e6;font-size:13px;">
+          <a class="accent" href="https://aristache.dev" style="color:#0f6e68;text-decoration:underline;">aristache.dev</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -83,9 +125,11 @@ export async function POST(req: NextRequest) {
       replyTo: "contact@aristache.dev",
       subject: "Thank you for reaching out to Aristache",
       headers: { "Auto-Submitted": "auto-replied" },
+      html: confirmationHtml,
       text: [
-        "Hi,",
-        "Thank you for reaching out. I've received your message and will review it personally.",
+        "Message received",
+        confirmationMessage,
+        "If you have anything to add, you can reply directly to this email.",
         "Best regards,\nCristache Adrian\nAristache | aristache.dev",
       ].join("\n\n"),
     });
