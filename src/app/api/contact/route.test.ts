@@ -78,6 +78,7 @@ describe("contact template delivery", () => {
       replyTo: "contact@aristache.dev",
       subject: "Thank you for reaching out to Aristache",
       headers: { "Auto-Submitted": "auto-replied" },
+      html: expect.stringContaining("Message received"),
       text: expect.stringContaining("I've received your message"),
     });
   });
