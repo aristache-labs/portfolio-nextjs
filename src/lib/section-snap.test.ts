@@ -6,7 +6,10 @@ import { PORTRAIT_PHONE_QUERY } from "./motion-queries";
 const scrollToPosition = vi.fn<(...args: unknown[]) => () => void>(() => () => {});
 const sectionScrollPosition = vi.fn((element: HTMLElement) => Number(element.dataset.position));
 
+const isGliding = vi.fn(() => false);
+
 vi.mock("./scroll-to-section", () => ({
+  isGliding: () => isGliding(),
   scrollToPosition: (...args: unknown[]) => scrollToPosition(...args),
   sectionScrollPosition: (element: HTMLElement) => sectionScrollPosition(element),
 }));
@@ -165,6 +168,13 @@ describe("settleOnNearestSection", () => {
     expect(settleOnNearestSection()).toBeNull();
     expect(scrollToPosition).not.toHaveBeenCalled();
     finish(false);
+  });
+
+  it("does nothing while a glide outlives its section jump on a very slow page", () => {
+    mount();
+    isGliding.mockReturnValueOnce(true);
+    expect(settleOnNearestSection()).toBeNull();
+    expect(scrollToPosition).not.toHaveBeenCalled();
   });
 
   it("does nothing when no section is near", () => {
