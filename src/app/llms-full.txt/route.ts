@@ -4,6 +4,7 @@ import type { SkillRow } from "@/lib/queries";
 import { pluralize } from "@/utils/plural";
 
 export const dynamic = "force-static";
+export const revalidate = 43200;
 
 /** Heading plus body, or nothing: a hidden or empty section must not leave a bare heading. */
 function section(heading: string, content: string): string {
@@ -29,6 +30,16 @@ export async function GET() {
   ]);
   const current = experiences.find((e) => e.isCurrent);
   const { years, repos, stars, followers } = profile.stats;
+  const about = show("about")
+    ? section("Bio", profile.bio) +
+      section(
+        "By the numbers",
+        `- **Years of professional experience:** ${years}
+- **Public repositories:** ${repos}
+- **GitHub stars across owned repositories:** ${stars}
+- **GitHub followers:** ${followers}`,
+      )
+    : "";
 
   const projectLines = projects
     .map((p) => {
@@ -58,18 +69,7 @@ export async function GET() {
 - **Role:** ${profile.roles.join(" · ")}
 ${current ? `- **Currently:** ${current.role} at ${current.org} (${current.period})\n` : ""}
 
-## Bio
-
-${profile.bio}
-
-## By the numbers
-
-- **Years of professional experience:** ${years}
-- **Public repositories:** ${repos}
-- **GitHub stars across owned repositories:** ${stars}
-- **GitHub followers:** ${followers}
-
-${section("Tech Stack", groupSkills(skills))}${section("Projects", projectLines)}${section("Experience", experienceLines)}## Open-Source
+${about}${section("Tech Stack", groupSkills(skills))}${section("Projects", projectLines)}${section("Experience", experienceLines)}## Open-Source
 
 GitHub: https://github.com/aristache-labs
 

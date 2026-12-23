@@ -23,11 +23,6 @@ function isStale(row: { fetchedAt: Date }): boolean {
   return Date.now() - row.fetchedAt.getTime() > CACHE_TTL_MS;
 }
 
-function slugToRepoName(slug: string): string {
-  // slug is "owner/repo" — the DB stores only the repo name part
-  return slug.includes("/") ? (slug.split("/").pop() ?? slug) : slug;
-}
-
 function rowToStats(row: GithubCache, slug: string): CachedRepoStats {
   return {
     stars: row.stars,
@@ -54,21 +49,8 @@ function nullStats(slug: string): CachedRepoStats {
 }
 
 /**
- * Writes "" over a NULL excerpt when GitHub could not be reached, so the NULL refresh trigger
- * terminates. Without it a repo that 404s is retried on every single regeneration.
- */
-async function stampChecked(cached: GithubCache | undefined, repoName: string): Promise<void> {
-  if (!cached || cached.readmeExcerpt !== null) return;
-  try {
-    await db.update(githubCache).set({ readmeExcerpt: "" }).where(eq(githubCache.repo, repoName));
-  } catch {
-    /* never throw from the cache path */
-  }
-}
-
-/**
- * Missing or stale (>24h) rows refresh from GitHub and upsert. Never throws: a rate limit or
- * network error falls back to the existing row, so the section always renders.
+ * Missing or stale (>24h) rows refresh from public GitHub responses. The public cache keys
+ * exclude legacy rows that were populated using credentials.
  * `options.force` is the admin button: it always fetches and throws when GitHub cannot be read.
  */
 export async function getCachedRepoData(
@@ -79,23 +61,21 @@ export async function getCachedRepoData(
 
   if (slugs.length === 0) return result;
 
-  const slugToName = new Map(slugs.map((s) => [s, slugToRepoName(s)]));
-  const repoNames = [...slugToName.values()];
+  const cacheKeys = slugs.map((slug) => `public:${slug.toLowerCase()}`);
 
   const cachedRows = await db
     .select()
     .from(githubCache)
-    .where(inArray(githubCache.repo, repoNames));
+    .where(inArray(githubCache.repo, cacheKeys));
 
   const cacheByName = new Map(cachedRows.map((r) => [r.repo, r]));
 
   await Promise.all(
-    slugs.map(async (slug) => {
-      const repoName = slugToName.get(slug)!;
-      const cached = cacheByName.get(repoName);
+    slugs.map(async (slug, index) => {
+      const cacheKey = cacheKeys[index];
+      const cached = cacheByName.get(cacheKey);
 
-      // NULL means the row predates the readme_excerpt column, not that the repo has no
-      // README (that stores ""), so refreshing on NULL is what backfills existing rows.
+      // NULL means the README still needs a successful check; "" means it was absent or empty.
       const force = options?.force === true;
       const needsRefresh = force || !cached || isStale(cached) || cached.readmeExcerpt === null;
 
@@ -105,23 +85,20 @@ export async function getCachedRepoData(
       }
 
       try {
-        const live = force ? await getRepo(slug, true) : await getRepo(slug);
+        const live = await getRepo(slug);
         if (live) {
-          // "" means "checked, this repo has no README". A thrown fetch is not that: writing
-          // "" there hides a real README until the 24h TTL. Leave NULL so the next render
-          // retries. A previous excerpt, including a confirmed "", is kept.
-          let readmeExcerpt: string | null = cached?.readmeExcerpt ?? null;
+          // Leave NULL on a README error so the next render retries.
+          let readmeExcerpt: string | null = null;
           try {
-            const markdown = force ? await getReadme(slug, true) : await getReadme(slug);
+            const markdown = await getReadme(slug);
             readmeExcerpt = markdown === null ? "" : projectReadmeExcerpt(markdown);
           } catch (error) {
             // A forced refresh must not stamp fetchedAt over a failed README read.
             if (force) throw error;
-            /* null when never checked, so needsRefresh stays true */
           }
 
           const upsertRow = {
-            repo: repoName,
+            repo: cacheKey,
             stars: live.stargazers_count,
             forks: live.forks_count,
             language: live.language,
@@ -157,18 +134,14 @@ export async function getCachedRepoData(
             readmeExcerpt,
             pushedAt: upsertRow.pushedAt,
           });
-        } else if (force) {
-          throw new Error(`GitHub repo ${slug} was not found.`);
         } else {
-          // 404: renamed, deleted or made private. Stamp the row so a NULL excerpt cannot keep
-          // re-triggering the backfill above on every regeneration, forever.
-          await stampChecked(cached, repoName);
-          result.set(slug, cached ? rowToStats(cached, slug) : nullStats(slug));
+          if (cached) await db.delete(githubCache).where(eq(githubCache.repo, cacheKey));
+          if (force) throw new Error(`GitHub repo ${slug} is unavailable publicly.`);
+          result.set(slug, nullStats(slug));
         }
       } catch (error) {
         if (force) throw error;
-        await stampChecked(cached, repoName);
-        result.set(slug, cached ? rowToStats(cached, slug) : nullStats(slug));
+        result.set(slug, nullStats(slug));
       }
     }),
   );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getRepo, getUserStats } from "./github";
+import { getReadme, getRepo, getUserStats } from "./github";
 
 const repoFixture = {
   name: "siphon",
@@ -14,10 +14,15 @@ const repoFixture = {
   topics: ["cli"],
   fork: false,
   archived: false,
+  private: false,
+  visibility: "public",
   pushed_at: "2026-01-01T00:00:00Z",
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("getRepo", () => {
   it("returns a validated repo on 200", async () => {
@@ -35,6 +40,33 @@ describe("getRepo", () => {
       vi.fn(async () => new Response("Not Found", { status: 404 })),
     );
     expect(await getRepo("aristache-labs/missing")).toBeNull();
+  });
+
+  it.each([
+    { private: true, visibility: "private" },
+    { private: true, visibility: "internal" },
+    { private: false, visibility: undefined },
+  ])("rejects repository metadata without explicit public visibility", async (visibility) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ...repoFixture, ...visibility })),
+    );
+    expect(await getRepo("aristache-labs/example")).toBeNull();
+  });
+
+  it("fetches metadata and README without the configured GitHub token", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(repoFixture))
+      .mockResolvedValueOnce(new Response("Public README"));
+    vi.stubGlobal("fetch", fetch);
+    await getRepo("aristache-labs/siphon");
+    await getReadme("aristache-labs/siphon");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetch.mock.calls) {
+      expect(new Headers(init.headers).has("Authorization")).toBe(false);
+    }
   });
 
   it("throws on schema mismatch", async () => {

@@ -10,9 +10,8 @@ const {
   mockInsert,
   mockValues,
   mockOnConflictDoUpdate,
-  mockUpdate,
-  mockSet,
-  mockUpdateWhere,
+  mockDelete,
+  mockDeleteWhere,
 } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockFrom: vi.fn(),
@@ -20,16 +19,15 @@ const {
   mockInsert: vi.fn(),
   mockValues: vi.fn(),
   mockOnConflictDoUpdate: vi.fn(),
-  mockUpdate: vi.fn(),
-  mockSet: vi.fn(),
-  mockUpdateWhere: vi.fn(),
+  mockDelete: vi.fn(),
+  mockDeleteWhere: vi.fn(),
 }));
 
 vi.mock("@/db/client", () => ({
   db: {
     select: mockSelect,
     insert: mockInsert,
-    update: mockUpdate,
+    delete: mockDelete,
   },
 }));
 
@@ -51,7 +49,7 @@ function cacheRow(
   readmeExcerpt: string | null = "",
 ) {
   return {
-    repo: repoName,
+    repo: `public:aristache-labs/${repoName}`,
     stars,
     forks: 0,
     language: "TypeScript",
@@ -93,9 +91,8 @@ function setupMockInsert() {
   mockOnConflictDoUpdate.mockResolvedValue([]);
   mockValues.mockReturnValue({ onConflictDoUpdate: mockOnConflictDoUpdate });
   mockInsert.mockReturnValue({ values: mockValues });
-  mockUpdateWhere.mockResolvedValue([]);
-  mockSet.mockReturnValue({ where: mockUpdateWhere });
-  mockUpdate.mockReturnValue({ set: mockSet });
+  mockDeleteWhere.mockResolvedValue([]);
+  mockDelete.mockReturnValue({ where: mockDeleteWhere });
 }
 
 beforeEach(() => {
@@ -118,15 +115,15 @@ describe("getCachedRepoData", () => {
     expect(result.get("aristache-labs/my-repo")?.stars).toBe(50);
   });
 
-  it("force refreshes a fresh row and reads Overview with the cache bypass", async () => {
+  it("force refreshes a fresh row and reads Overview", async () => {
     mockDbSelect([cacheRow("my-repo", 50, TWENTY_THREE_HOURS, "old excerpt")]);
     mockGetRepo.mockResolvedValue(githubRepo("my-repo", 77));
     mockGetReadme.mockResolvedValue("## Overview\n\nNew description.\n\n## Install\n\nnope");
 
     const result = await getCachedRepoData(["aristache-labs/my-repo"], { force: true });
 
-    expect(mockGetRepo).toHaveBeenCalledWith("aristache-labs/my-repo", true);
-    expect(mockGetReadme).toHaveBeenCalledWith("aristache-labs/my-repo", true);
+    expect(mockGetRepo).toHaveBeenCalledWith("aristache-labs/my-repo");
+    expect(mockGetReadme).toHaveBeenCalledWith("aristache-labs/my-repo");
     expect(result.get("aristache-labs/my-repo")?.stars).toBe(77);
     expect(result.get("aristache-labs/my-repo")?.readmeExcerpt).toBe("New description.");
   });
@@ -176,43 +173,28 @@ describe("getCachedRepoData", () => {
     expect(result.get("aristache-labs/rate-limited")?.readmeExcerpt).toBeNull();
   });
 
-  it("keeps a previous excerpt when a later README fetch throws", async () => {
-    mockDbSelect([cacheRow("rate-limited", 7, TWENTY_FIVE_HOURS, "kept")]);
-    mockGetRepo.mockResolvedValue(githubRepo("rate-limited", 7));
-    mockGetReadme.mockRejectedValue(new Error("403 rate limited"));
-
-    await getCachedRepoData(["aristache-labs/rate-limited"]);
-
-    expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({ readmeExcerpt: "kept" }));
-  });
-
-  it("stamps a NULL excerpt when the repo 404s, so the backfill cannot loop", async () => {
-    // A renamed/deleted/private repo takes the else branch and performs no upsert, so without
-    // stamping, needsRefresh stays true and getRepo is retried every regeneration forever.
-    mockDbSelect([cacheRow("gone", 5, TWENTY_THREE_HOURS, null)]);
-    mockGetRepo.mockResolvedValue(null);
-
-    await getCachedRepoData(["aristache-labs/gone"]);
-
-    expect(mockSet).toHaveBeenCalledWith({ readmeExcerpt: "" });
-  });
-
-  it("stamps a NULL excerpt when getRepo throws", async () => {
-    mockDbSelect([cacheRow("flaky", 5, TWENTY_THREE_HOURS, null)]);
-    mockGetRepo.mockRejectedValue(new Error("503"));
-
-    await getCachedRepoData(["aristache-labs/flaky"]);
-
-    expect(mockSet).toHaveBeenCalledWith({ readmeExcerpt: "" });
-  });
-
-  it("does not stamp a row whose excerpt is already a string", async () => {
+  it("evicts cached metadata when GitHub no longer returns a public repo", async () => {
     mockDbSelect([cacheRow("gone", 5, TWENTY_FIVE_HOURS, "existing excerpt")]);
     mockGetRepo.mockResolvedValue(null);
 
-    await getCachedRepoData(["aristache-labs/gone"]);
+    const result = await getCachedRepoData(["aristache-labs/gone"]);
 
-    expect(mockSet).not.toHaveBeenCalled();
+    expect(mockDeleteWhere).toHaveBeenCalledOnce();
+    expect(mockGetReadme).not.toHaveBeenCalled();
+    expect(result.get("aristache-labs/gone")).toMatchObject({
+      description: null,
+      readmeExcerpt: null,
+    });
+  });
+
+  it("ignores fresh cache rows written before public visibility checks", async () => {
+    mockDbSelect([{ ...cacheRow("legacy", 99, 0, "legacy excerpt"), repo: "legacy" }]);
+    mockGetRepo.mockResolvedValue(null);
+
+    const result = await getCachedRepoData(["aristache-labs/legacy"]);
+
+    expect(mockGetRepo).toHaveBeenCalledWith("aristache-labs/legacy");
+    expect(result.get("aristache-labs/legacy")?.readmeExcerpt).toBeNull();
   });
 
   it("fetches from GitHub and upserts for stale rows (>24h)", async () => {
@@ -237,16 +219,14 @@ describe("getCachedRepoData", () => {
     expect(result.get("aristache-labs/new-repo")?.stars).toBe(99);
   });
 
-  it("falls back to stale cache when GitHub fetch throws (resilience)", async () => {
+  it("omits stale metadata when GitHub visibility cannot be refreshed", async () => {
     const staleRow = cacheRow("my-repo", 77, TWENTY_FIVE_HOURS);
     mockDbSelect([staleRow]);
     mockGetRepo.mockRejectedValue(new Error("rate limited"));
 
     const result = await getCachedRepoData(["aristache-labs/my-repo"]);
 
-    // Must NOT re-throw; must return the stale cached value
-    expect(result.get("aristache-labs/my-repo")?.stars).toBe(77);
-    // Must NOT upsert since fetch failed
+    expect(result.get("aristache-labs/my-repo")?.description).toBeNull();
     expect(mockInsert).not.toHaveBeenCalled();
   });
 

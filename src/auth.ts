@@ -3,7 +3,7 @@ import GitHub from "next-auth/providers/github";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { dbForAdapter } from "@/db/client";
 import { authUsers, authAccounts, authSessions, authVerificationTokens } from "@/db/schema";
-import { isAllowedLogin } from "@/lib/auth-callbacks";
+import { isAllowedGitHubId } from "@/lib/auth-callbacks";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // Derive the OAuth redirect_uri from the request host so a single GitHub
@@ -24,20 +24,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    // GitHub profile exposes `login`; reject anyone but the admin.
-    async signIn({ profile }) {
-      const login = (profile as { login?: string } | undefined)?.login;
-      return isAllowedLogin(login, process.env.ADMIN_GITHUB_LOGIN);
+    async signIn({ account }) {
+      return account?.provider === "github" && isAllowedGitHubId(account.providerAccountId);
     },
-    // Keep the GitHub login on the token and the session, so server code can check it against the
-    // admin login again instead of trusting that any session is the admin's.
-    async jwt({ token, profile }) {
-      const login = (profile as { login?: string } | undefined)?.login;
-      if (login) token.login = login;
+    async jwt({ token, account }) {
+      if (account?.provider === "github") token.githubId = account.providerAccountId;
       return token;
     },
     async session({ session, token }) {
-      session.user.login = token.login;
+      session.user.githubId = token.githubId;
       return session;
     },
   },

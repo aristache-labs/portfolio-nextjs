@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { isAdminSession } from "@/lib/auth-callbacks";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await auth();
-  // signIn callback already blocks non-admins; if there's no session, gate it.
-  if (!session?.user) {
+  if (!isAdminSession(session)) {
     redirect("/login");
   }
 

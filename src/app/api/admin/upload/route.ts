@@ -26,7 +26,7 @@ const ALLOWED_FOLDERS = new Set<BlobFolder>([
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!isAdminSession(session, process.env.ADMIN_GITHUB_LOGIN)) {
+  if (!isAdminSession(session)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
