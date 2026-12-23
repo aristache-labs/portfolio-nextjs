@@ -1,0 +1,2 @@
+# A Gitleaks detection rule, not a key: the default rules were once committed as this workflow.
+85c74665ead87b1aa0306ba073047962aff42ed6:.github/workflows/Gitleaks.yml:aws-amazon-bedrock-api-key-short-lived:232
