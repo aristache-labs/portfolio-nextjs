@@ -106,6 +106,17 @@ test("below-fold desktop video waits for visibility and pauses offscreen", async
   await page.locator("#about").scrollIntoViewIfNeeded();
   await expect.poll(() => video.evaluate((node) => (node as HTMLVideoElement).paused)).toBe(false);
   await expect.poll(() => requests.length).toBeGreaterThan(0);
+  // The section snap may still be pulling the page to About; on a slow runner it would undo the jump.
+  await page.evaluate(async () => {
+    let last = scrollY;
+    let since = performance.now();
+    while (performance.now() - since < 1000) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      if (scrollY === last) continue;
+      last = scrollY;
+      since = performance.now();
+    }
+  });
   await page.locator("footer").scrollIntoViewIfNeeded();
   await expect.poll(() => video.evaluate((node) => (node as HTMLVideoElement).paused)).toBe(true);
 });

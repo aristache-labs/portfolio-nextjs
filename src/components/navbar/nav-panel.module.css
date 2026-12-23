@@ -453,7 +453,7 @@
   .panel {
     width: calc(100% - 48px);
     max-width: 560px;
-    max-height: calc(100dvh - 104px);
+    max-height: calc(100dvh - 96px);
     margin: 4px auto 16px;
     border-radius: 28px;
   }
