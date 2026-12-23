@@ -247,6 +247,9 @@ export function sectionScrollPosition(target: HTMLElement): number {
   return target.getBoundingClientRect().top + window.scrollY - margin + aboutAdvance;
 }
 
+/** Cancels the last native glide. Two at once (a section snap and a menu jump) fight over the page. */
+let stopGlide: (() => void) | undefined;
+
 /** A paced anchor transition that yields immediately to manual navigation. */
 export function scrollToSection(id: string, reducedMotion: boolean): () => void {
   const target = document.getElementById(id);
@@ -267,6 +270,8 @@ export function scrollToSection(id: string, reducedMotion: boolean): () => void 
   // Let Next copy its internal history state and synchronize the router URL.
   // Passing history.state back would bypass its public replaceState integration.
   window.history.replaceState(null, "", url);
+  // Before the new jump begins, or the old glide's end would close it when both share a target.
+  stopGlide?.();
   const finish = beginSectionNavigation(target);
   return scrollToPosition(destination, reducedMotion, finish);
 }
@@ -278,6 +283,7 @@ export function scrollToPosition(
   onFinish?: (arrived: boolean) => void,
   options: { duration?: number } = {},
 ): () => void {
+  stopGlide?.();
   const resolve =
     typeof destinationOrGetter === "function" ? destinationOrGetter : () => destinationOrGetter;
   const destination = resolve();
@@ -354,5 +360,6 @@ export function scrollToPosition(
   window.addEventListener("keydown", onKey);
   window.addEventListener("pointerdown", cancel, { passive: true });
   frame = requestAnimationFrame(tick);
+  stopGlide = cancel;
   return cancel;
 }
