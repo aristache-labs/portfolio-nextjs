@@ -344,10 +344,18 @@
   }
 
   .copy button {
+    position: relative;
     margin-top: 12px;
     min-height: 38px;
     padding: 4px 12px;
     font-size: 12px;
+  }
+
+  /* The pill stays compact; its tap area still reaches 44px. */
+  .copy button::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
   }
 
   .results {

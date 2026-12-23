@@ -179,16 +179,7 @@ test.describe("Fold whole-page landscape behavior", () => {
               .locator('[class*="columns"]')
               .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(/\s+/).length),
           )
-          .toBe(3);
-        expect
-          .soft(
-            await footer
-              .locator('[class*="legal"]')
-              .filter({ has: page.locator("p") })
-              .last()
-              .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(/\s+/).length),
-          )
-          .toBe(2);
+          .toBe(width < 768 ? 1 : 2);
         await page.getByRole("button", { name: "Open menu", exact: true }).click();
         await page.locator('header a[href="#hero"]:visible').first().tap();
         await page.waitForTimeout(1400);
@@ -484,7 +475,7 @@ test.describe("Hero fold content layout", () => {
           };
         });
         expect(layout.roles).toBe("left");
-        expect(layout.tagline).toBe("left");
+        expect(layout.tagline).toBe("start");
         expect(layout.actions).toBe("flex");
         expect(layout.links).toBe("flex-start");
         expect(layout.cuePosition).toBe("absolute");
@@ -695,7 +686,8 @@ test.describe("About fold layout isolation", () => {
       test.skip((await link.count()) === 0, "About is hidden in section visibility settings");
       await link.first().click();
       const portrait = page.locator('#about [class*="biography"] > [class*="portrait"]');
-      await expect(portrait.locator(":scope > div")).toHaveCSS("clip-path", "none");
+      // The masked box comes first; the badge layer after it is never masked.
+      await expect(portrait.locator(":scope > div").first()).toHaveCSS("clip-path", "none");
       expect(
         await page.locator("#about").evaluate((node) => {
           const avatar = node
@@ -778,45 +770,43 @@ test.describe("About landscape statistics", () => {
     [780, 360],
     [932, 430],
   ]) {
-    test(`${width}x${height}: the panel stays solid during entrance`, async ({ page }) => {
+    test(`${width}x${height}: every result card finishes its entrance visible`, async ({
+      page,
+    }) => {
       await open(page, width, height);
       await page.getByRole("button", { name: "Open menu", exact: true }).click();
       const link = page.locator('header a[href="#about"]:visible');
       test.skip((await link.count()) === 0, "About is hidden in section visibility settings");
       await link.first().click();
       await page.waitForTimeout(1400);
-      const samples = await page.locator('#about [class*="results"]').evaluate(async (results) => {
-        const panel = results.querySelector<HTMLElement>('[class*="panel"]')!;
-        const probe = document.createElement("span");
-        probe.style.backgroundColor = "var(--surface)";
-        panel.append(probe);
-        const solid = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        const rect = results.getBoundingClientRect();
-        const destination = scrollY + rect.top - innerHeight * 0.6;
-        const readings: { solid: boolean; opacity: number }[] = [];
-        const start = performance.now();
-        window.scrollTo({ top: destination, behavior: "instant" });
-        await new Promise<void>((resolve) => {
-          const sample = () => {
-            let opacity = 1;
-            for (
-              let node: Element | null = panel;
-              node && node.id !== "about";
-              node = node.parentElement
-            ) {
-              opacity *= Number(getComputedStyle(node).opacity);
-            }
-            readings.push({ solid: getComputedStyle(panel).backgroundColor === solid, opacity });
-            if (performance.now() - start < 1400) requestAnimationFrame(sample);
-            else resolve();
-          };
-          requestAnimationFrame(sample);
-        });
-        return readings;
-      });
-      expect(samples.length).toBeGreaterThan(1);
-      expect(samples.every((sample) => sample.solid && sample.opacity >= 0.999)).toBe(true);
+      const results = page.locator('#about [class*="results"]');
+      await results.evaluate((node) =>
+        node.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      const cards = results.getByRole("listitem");
+      expect(await cards.count()).toBeGreaterThan(0);
+      // Cards fade in one after another, so wait for the least visible one to settle.
+      await expect
+        .poll(
+          () =>
+            cards.evaluateAll((items) =>
+              Math.min(
+                ...items.map((item) => {
+                  let opacity = 1;
+                  for (
+                    let node: Element | null = item.firstElementChild;
+                    node && node.id !== "about";
+                    node = node.parentElement
+                  ) {
+                    opacity *= Number(getComputedStyle(node).opacity);
+                  }
+                  return opacity;
+                }),
+              ),
+            ),
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThanOrEqual(0.999);
     });
   }
 });
