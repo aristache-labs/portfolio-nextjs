@@ -1,10 +1,18 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { clientIpFromHeaders } from "@/lib/client-ip";
 import { createDbRateLimiter } from "@/lib/rate-limit-db";
 import { contactSchema } from "@/lib/contact-schema";
 
-const limit = createDbRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000, prefix: "contact" });
+const hour = 60 * 60 * 1000;
+const limit = createDbRateLimiter({ limit: 5, windowMs: hour, prefix: "contact" });
+const limitSite = createDbRateLimiter({ limit: 30, windowMs: hour, prefix: "contact-site" });
+const limitRecipient = createDbRateLimiter({
+  limit: 1,
+  windowMs: hour,
+  prefix: "contact-confirmation",
+});
 
 const confirmationMessage =
   "Thank you for reaching out. I've received your message and will review it personally.";
@@ -56,10 +64,27 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function limiterUnavailable() {
+  return NextResponse.json(
+    { error: "Messages are temporarily unavailable. Try again later." },
+    { status: 503, headers: { "Retry-After": "60" } },
+  );
+}
+
+function tooManyMessages(resetAt: number) {
+  return NextResponse.json(
+    { error: "Too many messages. Try again later." },
+    {
+      status: 429,
+      headers: { "Retry-After": String(Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))) },
+    },
+  );
+}
+
 export async function POST(req: NextRequest) {
-  if (!(await limit(clientIpFromHeaders(req.headers))).success) {
-    return NextResponse.json({ error: "Too many messages. Try again later." }, { status: 429 });
-  }
+  const ipLimit = await limit(clientIpFromHeaders(req.headers));
+  if (!ipLimit) return limiterUnavailable();
+  if (!ipLimit.success) return tooManyMessages(ipLimit.resetAt);
 
   let body: unknown;
   try {
@@ -96,6 +121,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const siteLimit = await limitSite("all");
+  if (!siteLimit) return limiterUnavailable();
+  if (!siteLimit.success) return tooManyMessages(siteLimit.resetAt);
+
+  const recipientKey = createHash("sha256").update(email.toLowerCase()).digest("hex");
+  const recipientLimit = await limitRecipient(recipientKey);
+  if (!recipientLimit) return limiterUnavailable();
+
   const resend = new Resend(apiKey);
   const { error } = await resend.emails.send({
     from,
@@ -116,6 +149,8 @@ export async function POST(req: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "Could not send the message." }, { status: 502 });
   }
+
+  if (!recipientLimit.success) return NextResponse.json({ ok: true });
 
   // The inquiry was accepted. A failed acknowledgment must not prompt a duplicate submission.
   try {

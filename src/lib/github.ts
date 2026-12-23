@@ -1,17 +1,20 @@
 import { githubRepoSchema, githubUserStatsSchema, type GithubRepo } from "./schemas";
+import { z } from "zod";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_GRAPHQL = "https://api.github.com/graphql";
 const REVALIDATE_SECONDS = 3600;
 
+const publicHeaders = {
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+};
+
 function authHeaders(): HeadersInit {
-  // Server-only token (NOT NEXT_PUBLIC_*) — this code never runs on the client,
-  // so the token is never bundled into the browser. Used only to raise GitHub's
-  // anonymous rate limit (60/hr) to the authenticated 5,000/hr for public reads.
+  // The account stats GraphQL API requires a server-side token.
   const token = process.env.GITHUB_TOKEN;
   return {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
+    ...publicHeaders,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
@@ -59,31 +62,29 @@ export async function getUserStats(username: string): Promise<GithubUserStats | 
   };
 }
 
-/** `fresh` skips the 1h data cache. The admin refresh needs the README that is on GitHub now. */
-function githubFetchInit(fresh: boolean): RequestInit {
-  if (fresh) return { cache: "no-store" };
-  return { next: { revalidate: REVALIDATE_SECONDS, tags: ["github"] } };
-}
+const publicRepoSchema = githubRepoSchema.extend({
+  private: z.boolean().optional(),
+  visibility: z.string().optional(),
+});
 
-/** Fetch a single repo by "owner/name". Returns null on 404. Throws on bad schema. */
-export async function getRepo(slug: string, fresh = false): Promise<GithubRepo | null> {
+/** GitHub's anonymous response is the source of truth for public project enrichment. */
+export async function getRepo(slug: string): Promise<GithubRepo | null> {
   const res = await fetch(`${GITHUB_API}/repos/${slug}`, {
-    headers: authHeaders(),
-    ...githubFetchInit(fresh),
+    headers: publicHeaders,
+    cache: "no-store",
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`GitHub getRepo ${slug} failed: ${res.status}`);
-  return githubRepoSchema.parse(await res.json());
+  const repo = publicRepoSchema.parse(await res.json());
+  return repo.private === false && repo.visibility === "public" ? repo : null;
 }
 
-/** Fetch a repo's README as raw markdown. Returns null when the repo has none (404),
- *  which is common enough that it is not an error. Throws on other failures so the
- *  caller can fall back to cache. */
-export async function getReadme(slug: string, fresh = false): Promise<string | null> {
+/** Fetch a public repo's README as raw markdown. A missing README returns null. */
+export async function getReadme(slug: string): Promise<string | null> {
   const res = await fetch(`${GITHUB_API}/repos/${slug}/readme`, {
     // The raw media type returns markdown directly instead of base64 JSON.
-    headers: { ...authHeaders(), Accept: "application/vnd.github.raw" },
-    ...githubFetchInit(fresh),
+    headers: { ...publicHeaders, Accept: "application/vnd.github.raw" },
+    cache: "no-store",
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`GitHub getReadme ${slug} failed: ${res.status}`);

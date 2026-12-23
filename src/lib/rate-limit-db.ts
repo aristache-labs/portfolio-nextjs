@@ -11,12 +11,11 @@ export type RateLimitResult = {
 /**
  * Persistent fixed-window limiter backed by Postgres, so the cap holds across serverless
  * instances. One atomic upsert per call: a new or expired window restarts at 1, otherwise the
- * counter increments. Fails open on a database error, because a broken limiter must not stop a
- * real visitor from reaching me.
+ * counter increments. A database error returns null so the caller can report a temporary failure.
  */
 export function createDbRateLimiter(opts: { limit: number; windowMs: number; prefix: string }) {
   const { limit, windowMs, prefix } = opts;
-  return async function check(key: string): Promise<RateLimitResult> {
+  return async function check(key: string): Promise<RateLimitResult | null> {
     const id = `${prefix}:${key}`.slice(0, 255);
     const resetAt = new Date(Date.now() + windowMs);
     try {
@@ -37,7 +36,7 @@ export function createDbRateLimiter(opts: { limit: number; windowMs: number; pre
         resetAt: row.resetAt.getTime(),
       };
     } catch {
-      return { success: true, remaining: limit, resetAt: resetAt.getTime() };
+      return null;
     }
   };
 }

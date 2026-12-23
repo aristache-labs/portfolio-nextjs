@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HomeJsonLd, PersonJsonLd, WebSiteJsonLd } from "../jsonld";
 
@@ -33,6 +34,14 @@ describe("JSON-LD", () => {
     expect(data).not.toHaveProperty("givenName");
     expect(data).not.toHaveProperty("familyName");
     expect(data.url).toMatch(/^https?:\/\//);
+  });
+
+  it("escapes HTML delimiters in server-rendered JSON-LD and preserves the data", () => {
+    const name = "C++ <templates>";
+    const html = renderToStaticMarkup(<HomeJsonLd projects={[]} skills={[{ name }]} />);
+    const script = new DOMParser().parseFromString(html, "text/html").querySelector("script")!;
+    expect(script.textContent).not.toContain("<");
+    expect(parse(script.textContent!).mainEntity.knowsAbout).toEqual([name]);
   });
 
   it("emits a ProfilePage and a project ItemList tied to the Person id", () => {

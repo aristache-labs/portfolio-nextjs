@@ -2,9 +2,11 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { send, allowRequest } = vi.hoisted(() => ({
+const { send, allowRequest, allowSite, allowRecipient } = vi.hoisted(() => ({
   send: vi.fn(),
   allowRequest: vi.fn(),
+  allowSite: vi.fn(),
+  allowRecipient: vi.fn(),
 }));
 
 vi.mock("resend", () => ({
@@ -18,7 +20,12 @@ vi.mock("@/lib/client-ip", () => ({
 }));
 
 vi.mock("@/lib/rate-limit-db", () => ({
-  createDbRateLimiter: () => allowRequest,
+  createDbRateLimiter: ({ prefix }: { prefix: string }) =>
+    ({
+      contact: allowRequest,
+      "contact-site": allowSite,
+      "contact-confirmation": allowRecipient,
+    })[prefix],
 }));
 
 import { POST } from "./route";
@@ -46,6 +53,8 @@ describe("contact template delivery", () => {
     vi.stubEnv("CONTACT_EMAIL", "owner@example.com");
     vi.stubEnv("RESEND_CONTACT_TEMPLATE_ID", "portfolio-contact");
     allowRequest.mockReturnValue({ success: true });
+    allowSite.mockReturnValue({ success: true });
+    allowRecipient.mockReturnValue({ success: true });
     send.mockResolvedValue({ error: null });
   });
 
@@ -128,11 +137,36 @@ describe("contact template delivery", () => {
   });
 
   it("keeps rate-limited requests from sending", async () => {
-    allowRequest.mockReturnValue({ success: false });
+    allowRequest.mockReturnValue({ success: false, resetAt: Date.now() + 60_000 });
 
     const response = await POST(request());
 
     expect(response.status).toBe(429);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("enforces the site-wide limit before sending", async () => {
+    allowSite.mockReturnValue({ success: false, resetAt: Date.now() + 60_000 });
+    expect((await POST(request())).status).toBe(429);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("delivers the inquiry while the recipient is cooling down", async () => {
+    allowRecipient.mockReturnValue({ success: false });
+    expect((await POST(request())).status).toBe(200);
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "owner@example.com" }));
+  });
+
+  it.each([allowRequest, allowSite, allowRecipient])(
+    "returns a retryable failure when a rate limit is unavailable",
+    async (limiter) => {
+      limiter.mockReturnValue(null);
+      const response = await POST(request());
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Retry-After")).toBe("60");
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 });

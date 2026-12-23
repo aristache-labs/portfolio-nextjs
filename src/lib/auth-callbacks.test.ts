@@ -1,32 +1,27 @@
-import { describe, expect, it } from "vitest";
-import { isAdminSession, isAllowedLogin } from "./auth-callbacks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isAdminSession, isAllowedGitHubId } from "./auth-callbacks";
 
-describe("isAllowedLogin", () => {
-  it("allows the configured admin login (case-insensitive)", () => {
-    expect(isAllowedLogin("aristache-labs", "aristache-labs")).toBe(true);
-    expect(isAllowedLogin("Aristache-Labs", "aristache-labs")).toBe(true);
-  });
-  it("rejects any other login", () => {
-    expect(isAllowedLogin("someone-else", "aristache-labs")).toBe(false);
-  });
-  it("rejects null/undefined login", () => {
-    expect(isAllowedLogin(null, "aristache-labs")).toBe(false);
-    expect(isAllowedLogin(undefined, "aristache-labs")).toBe(false);
-  });
-  it("rejects everyone when admin login is unset", () => {
-    expect(isAllowedLogin("aristache-labs", undefined)).toBe(false);
-  });
-});
+beforeEach(() => vi.stubEnv("ADMIN_GITHUB_ID", "123"));
+afterEach(() => vi.unstubAllEnvs());
 
-describe("isAdminSession", () => {
-  it("accepts only a session whose stored login is the admin's", () => {
-    expect(isAdminSession({ user: { login: "Aristache-Labs" } }, "aristache-labs")).toBe(true);
-    expect(isAdminSession({ user: { login: "someone-else" } }, "aristache-labs")).toBe(false);
+describe("GitHub admin authorization", () => {
+  it("allows only the configured GitHub account ID", () => {
+    expect(isAllowedGitHubId("123")).toBe(true);
+    expect(isAllowedGitHubId("456")).toBe(false);
+    expect(isAllowedGitHubId(undefined)).toBe(false);
   });
 
-  it("refuses a missing session, a session without a login, or no admin configured", () => {
-    expect(isAdminSession(null, "aristache-labs")).toBe(false);
-    expect(isAdminSession({ user: {} }, "aristache-labs")).toBe(false);
-    expect(isAdminSession({ user: { login: "aristache-labs" } }, undefined)).toBe(false);
+  it("checks the current admin ID on existing sessions", () => {
+    const session = { user: { githubId: "123" } };
+    expect(isAdminSession(session)).toBe(true);
+    vi.stubEnv("ADMIN_GITHUB_ID", "456");
+    expect(isAdminSession(session)).toBe(false);
+    vi.stubEnv("ADMIN_GITHUB_ID", "");
+    expect(isAdminSession(session)).toBe(false);
+  });
+
+  it("refuses a missing session or a session without the account ID", () => {
+    expect(isAdminSession(null)).toBe(false);
+    expect(isAdminSession({ user: {} })).toBe(false);
   });
 });

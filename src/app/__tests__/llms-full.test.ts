@@ -109,7 +109,7 @@ describe("llms-full.txt with every optional section hidden", () => {
         roles: ["SDE-1"],
         avatarUrl: "",
         resumeUrl: "",
-        sectionVisibility: { skills: false, projects: false, experience: false },
+        sectionVisibility: { about: false, skills: false, projects: false, experience: false },
         stats: { years: 5, repos: 77, stars: 631, followers: 114 },
       }),
       getProjectsMerged: async () => [],
@@ -119,10 +119,17 @@ describe("llms-full.txt with every optional section hidden", () => {
     const { GET: gated } = await import("../llms-full.txt/route");
     const text = await (await gated()).text();
 
-    for (const heading of ["## Tech Stack", "## Projects", "## Experience"]) {
+    for (const heading of [
+      "## Bio",
+      "## By the numbers",
+      "## Tech Stack",
+      "## Projects",
+      "## Experience",
+    ]) {
       expect(text).not.toContain(heading);
     }
-    expect(text).toContain("## By the numbers");
+    expect(text).not.toContain("Bio paragraph from the database.");
+    expect(text).not.toContain("631");
     expect(text).toContain("## Open-Source");
     expect(text).toContain("## Contact");
     // No heading may be left with a blank body, whichever sections are on.

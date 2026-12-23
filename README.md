@@ -126,7 +126,7 @@ Each section can be hidden in admin. A hidden section runs no query and never lo
 - **GitHub cache** - stars, forks, languages, descriptions, and a README excerpt per repo, plus account-level followers, stars, and repo counts, are cached in Postgres with a **24-hour TTL**. A GitHub outage falls back to the last good row. Only repos listed in the database are enriched.
 - **Look** - dark only, one brand (the default ramp in `src/lib/brand.ts`, mirrored in `globals.css`). Open Graph, the PWA manifest, and notification email use that same ramp. There is no light mode and no palette picker on the site.
 - **Contact** - the form posts to `/api/contact`. Server validation checks the fields, a rate limit caps repeats, and Resend emails `CONTACT_EMAIL`.
-- **Admin panel** - GitHub OAuth (`AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`). Only the login in `ADMIN_GITHUB_LOGIN` (this site: `aristache-labs`) can sign in. CRUD covers every content type above. Settings toggles section visibility.
+- **Admin panel** - GitHub OAuth (`AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`). Only the GitHub account identified by `ADMIN_GITHUB_ID` can sign in. CRUD covers every content type above. Settings toggles section visibility.
 - **SEO** - metadata, Open Graph, Twitter cards, JSON-LD, `robots.txt`, and `/llms.txt` come from the profile row and `src/lib/seo/site.ts`. The canonical origin is `NEXT_PUBLIC_SITE_URL` (`https://www.aristache.dev` in production).
 - **Freshness** - the homepage is ISR (`revalidate = 43200`, 12h). That timer is a database compute budget, not how fast edits show up. Admin saves call `revalidatePortfolio()` and publish immediately.
 
@@ -164,8 +164,8 @@ cp .env.example .env.local
 | `AUTH_SECRET`                           | Yes         | Random secret for Auth.js session encryption (`openssl rand -base64 32`)                    |
 | `AUTH_GITHUB_ID`                        | Yes         | GitHub OAuth App client ID                                                                  |
 | `AUTH_GITHUB_SECRET`                    | Yes         | GitHub OAuth App client secret                                                              |
-| `ADMIN_GITHUB_LOGIN`                    | Yes         | GitHub username allowed into admin. This site uses `aristache-labs`                         |
-| `GITHUB_TOKEN`                          | Recommended | GitHub personal access token for project metadata (higher rate limits)                      |
+| `ADMIN_GITHUB_ID`                       | Yes         | Numeric GitHub user ID of the admin account                         |
+| `GITHUB_TOKEN`                          | Recommended | GitHub token for account-level GraphQL stats. Project metadata and READMEs use anonymous GitHub requests.                      |
 | `BLOB_READ_WRITE_TOKEN`                 | Yes (prod)  | Vercel Blob token for avatar, skill icons, and project media                                |
 | `RESEND_API_KEY`                        | Yes (prod)  | Resend API key for contact notifications                                                    |
 | `RESEND_FROM_EMAIL`                     | Yes (prod)  | From address, e.g. `Aristache <noreply@aristache.dev>` (verified domain)                    |
@@ -258,7 +258,7 @@ bun run check:vitals    # refuses a dev server: unminified bundles give meaningl
 
 The admin panel is at `/admin` and requires GitHub OAuth.
 
-- Only `ADMIN_GITHUB_LOGIN` can sign in. For this site that is `aristache-labs`.
+- Set `ADMIN_GITHUB_ID` to the numeric user ID of the GitHub account used to sign in. Existing admin sessions issued before this setting was introduced require a fresh sign-in.
 - Tabs: profile, projects, experiences, skills, services, social links, funding links, and settings.
 - Profile: name, email, bio, hero roles, hero tagline, resume link, avatar (upload or URL).
 - Projects: which repos appear, title, blurb, category, tags, order, featured and hidden flags, a cover, and up to six screenshots. `order` ranks the showcase. Leading featured rows get the large cells. The rest keep a Featured badge in the grid. `category` feeds the public filter. **Refresh** on a row pulls stars, forks, and the README `## Overview` immediately, instead of waiting for the 24-hour GitHub cache.

@@ -31,8 +31,8 @@ afterEach(() => vi.unstubAllEnvs());
 describe("admin upload", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("ADMIN_GITHUB_LOGIN", "admin-login");
-    auth.mockResolvedValue({ user: { name: "admin", login: "admin-login" } });
+    vi.stubEnv("ADMIN_GITHUB_ID", "123");
+    auth.mockResolvedValue({ user: { name: "admin", githubId: "123" } });
     uploadIcon.mockResolvedValue("https://cdn.example/skills/a.webp");
   });
 
@@ -43,7 +43,7 @@ describe("admin upload", () => {
   });
 
   it("refuses a signed-in user who is not the admin", async () => {
-    auth.mockResolvedValue({ user: { name: "other", login: "someone-else" } });
+    auth.mockResolvedValue({ user: { name: "other", githubId: "456" } });
     expect((await POST(upload("skills"))).status).toBe(401);
     expect(uploadIcon).not.toHaveBeenCalled();
   });

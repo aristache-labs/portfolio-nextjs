@@ -1,19 +1,11 @@
-/** Pure admin gate: only the configured GitHub login may sign in. */
-export function isAllowedLogin(
-  login: string | null | undefined,
-  adminLogin: string | undefined,
-): boolean {
-  if (!login || !adminLogin) return false;
-  return login.toLowerCase() === adminLogin.toLowerCase();
+/** Only the configured GitHub account may sign in. */
+export function isAllowedGitHubId(githubId: string | undefined): boolean {
+  const adminId = process.env.ADMIN_GITHUB_ID;
+  return Boolean(adminId && githubId === adminId);
 }
 
-/**
- * True when the session belongs to the admin. A session made before the login was stored on it
- * has none, so it is not the admin's until the next sign-in.
- */
 export function isAdminSession(
-  session: { user?: { login?: string } } | null | undefined,
-  adminLogin: string | undefined,
+  session: { user?: { githubId?: string } } | null | undefined,
 ): boolean {
-  return isAllowedLogin(session?.user?.login, adminLogin);
+  return isAllowedGitHubId(session?.user?.githubId);
 }

@@ -1,6 +1,7 @@
 import { signIn, auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { Github } from "lucide-react";
+import { isAdminSession } from "@/lib/auth-callbacks";
 
 // Admin sign-in page: keep it out of the index, and override the canonical so
 // it points at /login rather than inheriting the root layout's "/" (which would
@@ -13,7 +14,7 @@ export const metadata = {
 
 export default async function SignInPage() {
   const session = await auth();
-  if (session?.user) redirect("/admin");
+  if (isAdminSession(session)) redirect("/admin");
   return (
     <main className="flex min-h-screen items-center justify-center">
       <form

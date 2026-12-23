@@ -37,7 +37,7 @@ import { isAllowedImageHost } from "@/lib/image-hosts";
 
 async function requireAdmin() {
   const session = await auth();
-  if (!isAdminSession(session, process.env.ADMIN_GITHUB_LOGIN)) throw new Error("Unauthorized");
+  if (!isAdminSession(session)) throw new Error("Unauthorized");
 }
 
 // ---------- Profile (singleton row) ----------
@@ -123,8 +123,12 @@ export async function refreshProjectGithub(id: number): Promise<void> {
   await requireAdmin();
   const [row] = await db.select({ repo: projects.repo }).from(projects).where(eq(projects.id, id));
   if (!row) throw new Error("Project not found.");
-  await refreshCachedRepo(`aristache-labs/${row.repo}`);
-  revalidatePortfolio();
+  try {
+    await refreshCachedRepo(`aristache-labs/${row.repo}`);
+  } finally {
+    // A refresh can evict a repository that is no longer public.
+    revalidatePortfolio();
+  }
 }
 
 export async function reorderProjects(input: ReorderInput): Promise<void> {

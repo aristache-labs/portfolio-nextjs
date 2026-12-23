@@ -20,6 +20,8 @@ import { HomeJsonLd } from "@/lib/seo/jsonld";
 
 // ISR: prerendered at build time, so the build needs a reachable database. 12h is a Neon compute
 // budget decision, not a freshness one - admin saves publish immediately. See AGENTS.md.
+// GitHub visibility checks bypass the fetch cache when the Postgres cache expires.
+export const dynamic = "force-static";
 export const revalidate = 43200;
 
 const sora = Sora({
