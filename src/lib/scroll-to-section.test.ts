@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { scrollToPosition, scrollToSection, sectionScrollPosition } from "./scroll-to-section";
 import {
+  isGliding,
+  scrollToPosition,
+  scrollToSection,
+  sectionScrollPosition,
+} from "./scroll-to-section";
+import {
+  sectionNavigationInProgress,
   subscribeSectionNavigation,
   subscribeSectionNavigationComplete,
 } from "./section-navigation";
@@ -123,6 +129,29 @@ it("stops a running glide when a new jump starts, so two never pull the page at 
   expect(finished.mock.calls).toEqual([["contact", false]]);
   cancel();
   unsubscribe();
+});
+
+it("still reports a glide that outlives the section jump timeout", () => {
+  vi.useFakeTimers();
+  try {
+    document.body.innerHTML = '<section id="skills"></section>';
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(9000);
+    vi.spyOn(document.getElementById("skills")!, "getBoundingClientRect").mockReturnValue({
+      top: 3000,
+    } as DOMRect);
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const cancel = scrollToSection("skills", false);
+    vi.advanceTimersByTime(7000);
+
+    expect(sectionNavigationInProgress()).toBe(false);
+    expect(isGliding()).toBe(true);
+    cancel();
+    expect(isGliding()).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe("scrollToPosition glide", () => {

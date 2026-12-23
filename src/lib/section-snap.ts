@@ -1,4 +1,4 @@
-import { scrollToPosition, sectionScrollPosition } from "./scroll-to-section";
+import { isGliding, scrollToPosition, sectionScrollPosition } from "./scroll-to-section";
 import { beginSectionNavigation, sectionNavigationInProgress } from "./section-navigation";
 import { PORTRAIT_PHONE_QUERY } from "./motion-queries";
 
@@ -70,7 +70,7 @@ export function pickSnapTarget(
  * is nothing to do (a jump is already running, or no section is near enough).
  */
 export function settleOnNearestSection(touch = false): (() => void) | null {
-  if (sectionNavigationInProgress()) return null;
+  if (sectionNavigationInProgress() || isGliding()) return null;
   const portraitTouch = touch && window.matchMedia?.(PORTRAIT_PHONE_QUERY).matches;
   const candidates: SnapCandidate[] = [];
   const elements = new Map<string, HTMLElement>();

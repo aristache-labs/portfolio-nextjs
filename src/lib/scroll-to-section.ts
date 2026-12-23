@@ -250,6 +250,11 @@ export function sectionScrollPosition(target: HTMLElement): number {
 /** Cancels the last native glide. Two at once (a section snap and a menu jump) fight over the page. */
 let stopGlide: (() => void) | undefined;
 
+/** True until the native glide ends, even when a slow page outlives the section jump's timeout. */
+export function isGliding() {
+  return stopGlide !== undefined;
+}
+
 /** A paced anchor transition that yields immediately to manual navigation. */
 export function scrollToSection(id: string, reducedMotion: boolean): () => void {
   const target = document.getElementById(id);
@@ -313,6 +318,7 @@ export function scrollToPosition(
   const stop = (arrived = false) => {
     if (stopped) return;
     stopped = true;
+    if (stopGlide === cancel) stopGlide = undefined;
     cancelAnimationFrame(frame);
     window.removeEventListener("wheel", cancel);
     window.removeEventListener("touchmove", cancel);
