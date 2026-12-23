@@ -94,8 +94,8 @@ The build is deliberately left out of the pre-push hook: it is a webpack build t
 needs a reachable, seeded database, and a minute-plus gate teaches people to reach for
 `--no-verify`.
 
-A failing CI gate will block merge. Every PR must also bump the `version` in
-`package.json` - the `package.json version bumped` check enforces it.
+GitHub does not block a merge when CI fails, so wait for it to pass. Every PR must also bump the `version` in
+`package.json` - no check enforces it, so please remember it.
 
 ## Pull request guidelines
 

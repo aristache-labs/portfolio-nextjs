@@ -117,7 +117,7 @@ bun run check:vitals    # per-route JS payload and TTFB budgets
 
 ## Versioning and release
 
-Every PR must bump `version` in `package.json`. `version-check.yml` enforces it as the required check **`package.json version bumped`**. On merge to `master`, `release.yml` reads that version and creates tag `v<version>` plus a GitHub Release, skipping idempotently if the tag already exists. There is no manual tagging step.
+Every PR must bump `version` in `package.json`. No workflow checks this, so do it by hand. Merging to `master` does not create a tag or a GitHub Release.
 
 ## Agent skills
 
