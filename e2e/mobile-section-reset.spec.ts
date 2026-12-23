@@ -1,32 +1,37 @@
 import { expect, test, type Page } from "./fixtures";
 
+/** A menu glide counts a late frame for at most 100ms, so a slow WebKit runner takes longer to land. */
+const GLIDE_TIMEOUT = 15_000;
+
 async function navigate(page: Page, name: string, id: string) {
   const menu = page.getByRole("button", { name: "Open menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   await page.locator("header").getByRole("link", { name, exact: true }).last().click();
   await expect(page).toHaveURL(new RegExp(`/#${id}$`));
   await expect
-    .poll(() =>
-      page.locator(`#${id}`).evaluate((node) => {
-        const landing = node.querySelector<HTMLElement>("[data-scroll-landing]");
-        if (landing)
-          return Math.abs(
-            landing.getBoundingClientRect().top - Number(landing.dataset.scrollLanding),
-          );
-        const anchor = node.querySelector("[data-scroll-anchor]");
-        if (!anchor)
-          return Math.abs(
-            node.getBoundingClientRect().top -
-              (Number.parseFloat(getComputedStyle(node).scrollMarginTop) || 0),
-          );
-        const height = document
-          .querySelector('header nav[aria-label="Primary"]')!
-          .getBoundingClientRect().height;
-        // The landing gap differs per section and screen (see navigationGap in scroll-to-section),
-        // so accept any gap that sits clearly under the bar and well within the first screen.
-        const gap = anchor.getBoundingClientRect().top - height;
-        return gap >= 4 && gap <= 120 ? 0 : Math.abs(gap);
-      }),
+    .poll(
+      () =>
+        page.locator(`#${id}`).evaluate((node) => {
+          const landing = node.querySelector<HTMLElement>("[data-scroll-landing]");
+          if (landing)
+            return Math.abs(
+              landing.getBoundingClientRect().top - Number(landing.dataset.scrollLanding),
+            );
+          const anchor = node.querySelector("[data-scroll-anchor]");
+          if (!anchor)
+            return Math.abs(
+              node.getBoundingClientRect().top -
+                (Number.parseFloat(getComputedStyle(node).scrollMarginTop) || 0),
+            );
+          const height = document
+            .querySelector('header nav[aria-label="Primary"]')!
+            .getBoundingClientRect().height;
+          // The landing gap differs per section and screen (see navigationGap in scroll-to-section),
+          // so accept any gap that sits clearly under the bar and well within the first screen.
+          const gap = anchor.getBoundingClientRect().top - height;
+          return gap >= 4 && gap <= 120 ? 0 : Math.abs(gap);
+        }),
+      { timeout: GLIDE_TIMEOUT },
     )
     .toBeLessThan(3);
 }
@@ -70,7 +75,8 @@ async function wheelToBeginning(page: Page, id: string) {
 for (const method of ["menu", "scroll"] as const) {
   test(`defers mobile resets until returning by ${method}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "chromium", "Mobile-only reset behavior");
-    test.setTimeout(90_000);
+    // Nine paced menu glides, each several seconds long on a slow WebKit runner.
+    test.setTimeout(180_000);
     // Cover paced menu transitions and returning through native scrolling.
     await page.emulateMedia({ reducedMotion: method === "menu" ? "no-preference" : "reduce" });
     await page.goto("/");
@@ -150,6 +156,7 @@ test("keeps scroll and Experience stable after leaving a large Skills category",
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "chromium", "Mobile layout stability");
+  test.setTimeout(90_000);
   await page.goto("/");
   await navigate(page, "Skills", "skills");
   await page.getByRole("tab", { name: "Development", exact: true }).click();

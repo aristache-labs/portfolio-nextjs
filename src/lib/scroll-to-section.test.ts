@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scrollToPosition, scrollToSection, sectionScrollPosition } from "./scroll-to-section";
-import { subscribeSectionNavigation } from "./section-navigation";
+import {
+  subscribeSectionNavigation,
+  subscribeSectionNavigationComplete,
+} from "./section-navigation";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -93,6 +96,33 @@ describe("sectionScrollPosition", () => {
     vi.spyOn(target, "getBoundingClientRect").mockReturnValue({ top: 500 } as DOMRect);
     expect(sectionScrollPosition(target)).toBe(500 + window.scrollY - 96);
   });
+});
+
+it("stops a running glide when a new jump starts, so two never pull the page at once", () => {
+  document.body.innerHTML = '<section id="contact"></section><section id="experience"></section>';
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(9000);
+  for (const [id, top] of [
+    ["contact", 3000],
+    ["experience", 1000],
+  ] as const) {
+    vi.spyOn(document.getElementById(id)!, "getBoundingClientRect").mockReturnValue({
+      top,
+    } as DOMRect);
+  }
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+  const finished = vi.fn();
+  const unsubscribe = subscribeSectionNavigationComplete((target, arrived) =>
+    finished(target.id, arrived),
+  );
+
+  scrollToSection("contact", false);
+  const cancel = scrollToSection("experience", false);
+
+  expect(finished.mock.calls).toEqual([["contact", false]]);
+  cancel();
+  unsubscribe();
 });
 
 describe("scrollToPosition glide", () => {

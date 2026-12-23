@@ -672,7 +672,9 @@
 @media (min-width: 680px) and (max-width: 1100px) and (min-height: 650px) and (min-aspect-ratio: 74/100) and (max-aspect-ratio: 5/4) {
   .section {
     padding-top: 112px;
-    /* Reaches the bottom edge so the Skills label and quote do not peek in under the results. */
+    /* Reaches the bottom edge so the Skills label and quote do not peek in under the results.
+       The menu lands about 30svh - 72px into the section, so the height covers that too. */
+    min-height: calc(130svh - 64px);
     padding-bottom: 18svh;
     scroll-margin-top: 8px;
   }
