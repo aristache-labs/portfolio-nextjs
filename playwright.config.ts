@@ -11,7 +11,8 @@ export default defineConfig({
   ],
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
-  reporter: "html",
+  // The list prints how long each test took, which the CI log otherwise lacks.
+  reporter: process.env.CI ? [["list"], ["html"]] : "html",
   use: {
     baseURL: "http://localhost:4000",
     trace: "on-first-retry",
@@ -30,8 +31,9 @@ export default defineConfig({
     })),
   ],
   webServer: {
-    // Not `bun run dev`: that script binds the developer's LAN address, which CI does not have.
-    command: "bun run dev:ci",
+    // CI has already built the site, and the production server leaves the browsers more of the
+    // machine. Not `bun run dev` locally: that script binds the developer's LAN address.
+    command: process.env.CI ? "bun run start --port 4000" : "bun run dev:ci",
     url: "http://localhost:4000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
