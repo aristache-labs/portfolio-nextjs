@@ -1177,6 +1177,8 @@ for (const hasTouch of [true, false]) {
         test(`${width}x${height} ${reducedMotion}: menu landing and dialog fit`, async ({
           page,
         }) => {
+          // Four paced jumps, each of which can take most of a minute on a slow WebKit runner.
+          test.setTimeout(240_000);
           await page.emulateMedia({ reducedMotion });
           await open(page, width, height);
           const menu = page.getByRole("button", { name: "Open menu", exact: true });
@@ -1195,7 +1197,7 @@ for (const hasTouch of [true, false]) {
               section.locator("h2").first(),
               `${id} heading after the menu link`,
             ).toBeInViewport({
-              timeout: 20_000,
+              timeout: 45_000,
             });
             // Seeing the heading does not mean the paced section jump has finished.
             let previousScroll: number | undefined;

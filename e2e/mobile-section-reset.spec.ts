@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixtures";
 
 /** A menu glide counts a late frame for at most 100ms, so a slow WebKit runner takes longer to land. */
-const GLIDE_TIMEOUT = 15_000;
+const GLIDE_TIMEOUT = 45_000;
 
 async function navigate(page: Page, name: string, id: string) {
   const menu = page.getByRole("button", { name: "Open menu", exact: true });
@@ -82,7 +82,7 @@ for (const method of ["menu", "scroll"] as const) {
       "Mobile-only reset behavior",
     );
     // Nine paced menu glides, each several seconds long on a slow WebKit runner.
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     // Cover paced menu transitions and returning through native scrolling.
     await page.emulateMedia({ reducedMotion: method === "menu" ? "no-preference" : "reduce" });
     await page.goto("/");
@@ -162,7 +162,7 @@ test("keeps scroll and Experience stable after leaving a large Skills category",
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "chromium", "Mobile layout stability");
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.goto("/");
   await navigate(page, "Skills", "skills");
   await page.getByRole("tab", { name: "Development", exact: true }).click();

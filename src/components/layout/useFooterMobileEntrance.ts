@@ -73,7 +73,8 @@ export function useFooterMobileEntrance(footer: RefObject<HTMLElement | null>, e
     };
     const focus = (event: Event) => {
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      // Pointer focus happens between down and up. Moving its target then cancels the click.
+      if (!(target instanceof Element) || !target.matches(":focus-visible")) return;
       const part = target.closest<HTMLElement>("[data-footer-part]");
       if (!part || !node.contains(part)) return;
       part.dataset.footerReveal = "static";
@@ -87,14 +88,12 @@ export function useFooterMobileEntrance(footer: RefObject<HTMLElement | null>, e
       unsubscribe = scrollY.on("change", finish);
     }
     node.addEventListener("focusin", focus);
-    node.addEventListener("pointerdown", focus);
     window.addEventListener("resize", resize);
     return () => {
       observer.disconnect();
       proximity.disconnect();
       unsubscribe();
       node.removeEventListener("focusin", focus);
-      node.removeEventListener("pointerdown", focus);
       window.removeEventListener("resize", resize);
       parts.forEach((part) => {
         delete part.dataset.footerReveal;
