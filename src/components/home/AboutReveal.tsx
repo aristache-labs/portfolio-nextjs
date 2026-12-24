@@ -3,6 +3,7 @@
 import { useSectionNavigation } from "@/hooks/useSectionNavigation";
 import { createTravelGate, sectionNavigationPending } from "@/lib/section-navigation";
 import { MOBILE_REVEAL_DEPTH } from "@/lib/reveal-depth";
+import { watchRest } from "@/lib/rest-watch";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useAnimationPolicy } from "@/hooks/useAnimationPolicy";
@@ -51,6 +52,7 @@ export function AboutReveal({
     const play = () => {
       played.current = true;
       node.dataset.reveal = "play";
+      stopRest();
       observer.disconnect();
     };
     const gate = createTravelGate(node, play);
@@ -62,8 +64,14 @@ export function AboutReveal({
       },
       { rootMargin },
     );
+    const stopRest = watchRest(node, () => {
+      if (sectionNavigationPending(node) || gate.passing()) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight && rect.bottom > 0) play();
+    });
     observer.observe(node);
     return () => {
+      stopRest();
       gate.dispose();
       observer.disconnect();
       if (!played.current) delete node.dataset.reveal;

@@ -6,6 +6,7 @@ import { useAnimationPolicy } from "@/hooks/useAnimationPolicy";
 import { createRevealSequence, RevealSequence } from "./RevealSequence";
 import { useSectionNavigation } from "@/hooks/useSectionNavigation";
 import { REVEAL_DEPTH, revealInset } from "@/lib/reveal-depth";
+import { watchRest } from "@/lib/rest-watch";
 import {
   sectionNavigationPending,
   sectionTravelSkips,
@@ -94,6 +95,7 @@ export function useProgressiveReveal({
       return;
     }
     let observer: IntersectionObserver | undefined;
+    let stopRest: (() => void) | undefined;
     let unsubscribeTravel: (() => void) | undefined;
     let active = true;
     let settled = false;
@@ -262,6 +264,7 @@ export function useProgressiveReveal({
         );
       }
       sequence.publish("prepared");
+      stopRest = watchRest(node, onScrollEnd);
       observer.observe(node);
       // After a menu jump the page can come to rest with this element inside the wait band: on
       // screen, yet outside what the observer watches, so it would never be reported. Play it now.
@@ -281,6 +284,7 @@ export function useProgressiveReveal({
     return () => {
       active = false;
       observer?.disconnect();
+      stopRest?.();
       unsubscribeTravel?.();
       window.removeEventListener("scrollend", onScrollEnd);
       window.removeEventListener("resize", prepareRightSlide);
