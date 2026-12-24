@@ -101,5 +101,7 @@ export function settleOnNearestSection(touch = false): (() => void) | null {
   const finish = beginSectionNavigation(element);
   return scrollToPosition(() => sectionScrollPosition(element), false, finish, {
     duration: touch ? SNAP_TOUCH_DURATION_MS : SNAP_DURATION_MS,
+    // A settle is only a nudge: a scroll from anywhere else wins over it.
+    yieldToScroll: true,
   });
 }

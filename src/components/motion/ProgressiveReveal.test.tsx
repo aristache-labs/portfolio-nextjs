@@ -41,6 +41,7 @@ vi.mock("framer-motion", () => ({
 }));
 
 let deliveries: Map<Element, IntersectionObserverCallback>;
+let arrivals: Map<Element, IntersectionObserverCallback>;
 let matches: Record<string, boolean>;
 let listeners: Set<() => void>;
 const disconnect = vi.fn();
@@ -72,6 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   count.entries = [];
   deliveries = new Map();
+  arrivals = new Map();
   controls.start.mockResolvedValue(undefined);
   count.animate.mockReturnValue({ stop: count.stop });
   matches = {};
@@ -88,11 +90,14 @@ beforeEach(() => {
         private callback: IntersectionObserverCallback,
         options?: IntersectionObserverInit,
       ) {
-        observerOptions(options);
+        this.waits = !!options?.rootMargin;
+        if (this.waits) observerOptions(options);
       }
+      private waits: boolean;
       observe(target: Element) {
-        deliveries.set(target, this.callback);
-        observe(target);
+        // The observer without a wait band only reports that the element is on screen.
+        (this.waits ? deliveries : arrivals).set(target, this.callback);
+        if (this.waits) observe(target);
       }
       disconnect = disconnect;
     },
@@ -199,6 +204,43 @@ describe("ProgressiveReveal", () => {
     expect(count.animate).toHaveBeenCalledWith(0, 60, expect.objectContaining({ type: "spring" }));
     act(() => window.dispatchEvent(new Event("scrollend")));
     expect(count.animate).toHaveBeenCalledTimes(1);
+  });
+
+  describe("when a layout shift brings the element into the wait band", () => {
+    const arrive = () => {
+      const { container } = render(<ProgressiveReveal>Metrics</ProgressiveReveal>);
+      const node = container.firstElementChild!;
+      vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({
+        top: window.innerHeight - 100,
+        bottom: window.innerHeight + 100,
+      } as DOMRect);
+      act(() =>
+        arrivals.get(node)!(
+          [{ target: node, isIntersecting: true } as unknown as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+    };
+
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("plays it once the page rests, without waiting for a scroll", () => {
+      arrive();
+      expect(controls.start).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(600));
+      expect(controls.start).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps waiting while the page is still scrolling", () => {
+      arrive();
+      act(() => vi.advanceTimersByTime(400));
+      act(() => window.dispatchEvent(new Event("scroll")));
+      act(() => vi.advanceTimersByTime(400));
+      expect(controls.start).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(200));
+      expect(controls.start).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("plays an element resting inside the wait band instead of popping it in", () => {

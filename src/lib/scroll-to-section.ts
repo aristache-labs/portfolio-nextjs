@@ -286,7 +286,8 @@ export function scrollToPosition(
   destinationOrGetter: number | (() => number),
   reducedMotion: boolean,
   onFinish?: (arrived: boolean) => void,
-  options: { duration?: number } = {},
+  // yieldToScroll: give up once something else has moved the page, not only on manual input.
+  options: { duration?: number; yieldToScroll?: boolean } = {},
 ): () => void {
   stopGlide?.();
   const resolve =
@@ -314,6 +315,13 @@ export function scrollToPosition(
   // The target as the glide sees it: it follows `resolve()` gradually, so a section that loads
   // while the page moves shifts the glide a little each frame instead of jumping it.
   let shownGoal = destination;
+  // Read back after each write, so rounding and clamping are not mistaken for someone else.
+  let writtenY = start;
+  const write = (top: number) => {
+    window.scrollTo({ top, behavior: "instant" });
+    writtenY = window.scrollY;
+  };
+  const overtaken = () => options.yieldToScroll === true && Math.abs(window.scrollY - writtenY) > 4;
   let stopped = false;
   const stop = (arrived = false) => {
     if (stopped) return;
@@ -331,6 +339,7 @@ export function scrollToPosition(
     if (NAVIGATION_KEYS.includes(event.key)) stop();
   };
   const tick = (now: number) => {
+    if (overtaken()) return stop();
     // A frame that comes late (the page was busy) counts for at most MAX_FRAME_MS of the glide, so
     // a long block slows the glide down instead of leaping across the distance.
     if (lastNow !== undefined) elapsed += Math.min(now - lastNow, MAX_FRAME_MS);
@@ -338,7 +347,7 @@ export function scrollToPosition(
     const progress = Math.min(1, elapsed / duration);
     const eased = easeInOutSine(progress);
     shownGoal += (resolve() - shownGoal) * GOAL_FOLLOW;
-    window.scrollTo({ top: start + (shownGoal - start) * eased, behavior: "instant" });
+    write(start + (shownGoal - start) * eased);
     if (progress < 1) frame = requestAnimationFrame(tick);
     else settle();
   };
@@ -347,13 +356,14 @@ export function scrollToPosition(
   let stableFrames = 0;
   let settleFrames = 0;
   const settle = () => {
+    if (overtaken()) return stop();
     const goal = resolve();
     const gap = goal - window.scrollY;
     if (Math.abs(gap) > 1.5) {
       // A large correction (a section loaded late) closes in over a few frames; the last frames
       // still land exactly.
       const near = Math.abs(gap) <= 60 || settleFrames >= 30;
-      window.scrollTo({ top: near ? goal : window.scrollY + gap * 0.35, behavior: "instant" });
+      write(near ? goal : window.scrollY + gap * 0.35);
       stableFrames = 0;
     } else stableFrames += 1;
     settleFrames += 1;

@@ -200,3 +200,32 @@ describe("scrollToPosition glide", () => {
     expect(lastStep(true) - steady).toBeLessThan(180);
   });
 });
+
+it.each([
+  [true, 3000],
+  [false, 975],
+])("with yieldToScroll %s, a scroll from elsewhere leaves the page at %i", (yieldToScroll, end) => {
+  let scrollY = 870;
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY);
+  vi.spyOn(window, "scrollTo").mockImplementation((options) => {
+    scrollY = (options as ScrollToOptions).top!;
+  });
+  let frame: FrameRequestCallback | undefined;
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
+    frame = undefined;
+  });
+  const finish = vi.fn();
+  scrollToPosition(975, false, finish, { duration: 500, yieldToScroll });
+  scrollY = 3000;
+  for (let now = 0; frame && now < 20_000; now += 100) {
+    const next = frame;
+    frame = undefined;
+    next(now);
+  }
+  expect(scrollY).toBe(end);
+  expect(finish).toHaveBeenCalledExactlyOnceWith(!yieldToScroll);
+});

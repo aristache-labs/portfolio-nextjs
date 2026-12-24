@@ -460,14 +460,20 @@ test.describe("Hero fold content layout", () => {
           const style = (name: string) =>
             getComputedStyle(hero.querySelector(`[class*="${name}"]`)!);
           const scene = hero.querySelector('[class*="scene"]')!.getBoundingClientRect();
-          const links = hero.querySelector('[class*="secondaryLinks"]')!.getBoundingClientRect();
+          const linkRow = hero.querySelector('[class*="secondaryLinks"]')!;
+          const links = linkRow.getBoundingClientRect();
+          const anchors = [...linkRow.querySelectorAll("a")].map((a) => a.getBoundingClientRect());
           const cue = hero.querySelector('[class*="scrollCue"]')!.getBoundingClientRect();
           return {
             roles: style("specialization").textAlign,
             tagline: getComputedStyle(hero.querySelector('[class*="taglineRow"] > span')!)
               .textAlign,
             actions: style("actions").display,
-            links: style("secondaryLinks").justifyContent,
+            // Measured, since browsers disagree on how to name this alignment. Centred is about 0.
+            linksLeftBias:
+              links.right -
+              Math.max(...anchors.map((a) => a.right)) -
+              (Math.min(...anchors.map((a) => a.left)) - links.left),
             cuePosition: style("scrollCue").position,
             cueFits: cue.bottom <= scene.bottom + 1 && cue.top >= links.bottom - 1,
             copyWidth: hero.querySelector('[class*="copy"]')!.getBoundingClientRect().width,
@@ -477,7 +483,7 @@ test.describe("Hero fold content layout", () => {
         expect(layout.roles).toBe("left");
         expect(layout.tagline).toBe("start");
         expect(layout.actions).toBe("flex");
-        expect(layout.links).toBe("flex-start");
+        expect(layout.linksLeftBias).toBeGreaterThan(100);
         expect(layout.cuePosition).toBe("absolute");
         expect(layout.cueFits).toBe(true);
         expect(layout.copyWidth).toBeLessThanOrEqual(Math.min(400, width * 0.52) + 1);

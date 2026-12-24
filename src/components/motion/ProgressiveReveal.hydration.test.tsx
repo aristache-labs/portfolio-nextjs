@@ -44,8 +44,8 @@ describe("ProgressiveReveal with real Motion", () => {
       vi.stubGlobal(
         "IntersectionObserver",
         class {
-          constructor(callback: IntersectionObserverCallback) {
-            notify = callback;
+          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+            if (options?.rootMargin) notify = callback;
           }
           observe() {}
           disconnect() {}

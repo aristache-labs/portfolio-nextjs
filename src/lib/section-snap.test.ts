@@ -108,7 +108,7 @@ describe("settleOnNearestSection", () => {
     ];
     expect(destination()).toBe(1000);
     expect(reduced).toBe(false);
-    expect(options).toEqual({ duration: SNAP_DURATION_MS });
+    expect(options).toEqual({ duration: SNAP_DURATION_MS, yieldToScroll: true });
   });
 
   it("uses the quicker glide on touch screens", () => {
@@ -121,7 +121,7 @@ describe("settleOnNearestSection", () => {
       unknown,
       { duration: number },
     ];
-    expect(options).toEqual({ duration: SNAP_TOUCH_DURATION_MS });
+    expect(options).toEqual({ duration: SNAP_TOUCH_DURATION_MS, yieldToScroll: true });
   });
 
   it("leaves the Hero–About handoff under manual control on portrait phones", () => {
