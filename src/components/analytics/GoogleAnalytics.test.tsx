@@ -108,6 +108,27 @@ describe("Google Analytics consent", () => {
       ),
     ).toHaveLength(1);
   });
+  it("waits for the new page's title before measuring it", () => {
+    localStorage.setItem(CONSENT_KEY, "accepted");
+    render(<GoogleAnalytics />);
+    document.title = "";
+    act(() => route.onReady());
+    flushPageView();
+    expect(pageViews()).toHaveLength(0);
+    document.title = "Privacy";
+    act(() => vi.advanceTimersByTime(50));
+    expect(pageViews()).toEqual([
+      ["event", "page_view", { page_location: window.location.href, page_title: "Privacy" }],
+    ]);
+  });
+  it("still measures a page that never gets a title", () => {
+    localStorage.setItem(CONSENT_KEY, "accepted");
+    render(<GoogleAnalytics />);
+    document.title = "";
+    act(() => route.onReady());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(pageViews()).toHaveLength(1);
+  });
   it("does not initialize a late script after withdrawal", () => {
     localStorage.setItem(CONSENT_KEY, "accepted");
     render(<GoogleAnalytics />);

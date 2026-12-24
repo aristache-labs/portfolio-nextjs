@@ -14,6 +14,10 @@ import {
 // 14-month GA4 data retention, so a cookie never outlives the data it points to.
 const ANALYTICS_COOKIE_LIFETIME_SECONDS = 60 * 60 * 24 * 395;
 
+// The App Router can empty the title for a moment while the next page's metadata streams in.
+const TITLE_RETRY_MS = 50;
+const MAX_TITLE_RETRIES = 40;
+
 function isPrivatePath(path: string) {
   return path.startsWith("/admin") || path === "/login";
 }
@@ -45,25 +49,29 @@ export function GoogleAnalytics() {
     )
       return;
     cancelPageView();
-    // App Router commits the new document title before this deferred measurement.
+    const send = (retriesLeft: number) => {
+      timer.current = null;
+      if (
+        !initialized.current ||
+        readConsent() !== "accepted" ||
+        window.location.pathname !== path ||
+        isPrivatePath(window.location.pathname) ||
+        lastSentPath.current === path
+      )
+        return;
+      if (!document.title && retriesLeft > 0) {
+        timer.current = setTimeout(() => send(retriesLeft - 1), TITLE_RETRY_MS);
+        return;
+      }
+      googleCommand("event", "page_view", {
+        page_location: window.location.href,
+        page_title: document.title,
+      });
+      lastSentPath.current = path;
+    };
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        if (
-          !initialized.current ||
-          readConsent() !== "accepted" ||
-          window.location.pathname !== path ||
-          isPrivatePath(window.location.pathname) ||
-          lastSentPath.current === path
-        )
-          return;
-        googleCommand("event", "page_view", {
-          page_location: window.location.href,
-          page_title: document.title,
-        });
-        lastSentPath.current = path;
-      }, 0);
+      timer.current = setTimeout(() => send(MAX_TITLE_RETRIES), 0);
     });
   }, [cancelPageView]);
 

@@ -121,10 +121,14 @@ test.describe("phone hero actions", () => {
       await page.goto("/");
       await expect(panel(page)).toBeVisible();
       const panelBox = (await panel(page).boundingBox())!;
+      const portrait = viewport.height > viewport.width;
       // Section visibility is content managed: inspect only the actions that exist.
       for (const link of await page
         .locator('#hero a:not([aria-label^="Scroll to explore"])')
         .all()) {
+        // The hero ignores the banner by design, so on a portrait phone a long summary can push a
+        // link behind it. Scrolling must bring it clear; landscape has room without scrolling.
+        if (portrait) await link.evaluate((node) => node.scrollIntoView({ block: "center" }));
         const box = await link.boundingBox();
         if (!box || box.width === 0 || box.height === 0) continue;
         expect(
@@ -132,6 +136,7 @@ test.describe("phone hero actions", () => {
             box.x + box.width > panelBox.x &&
             box.y < panelBox.y + panelBox.height &&
             box.y + box.height > panelBox.y,
+          `${await link.innerText()} is behind the banner`,
         ).toBe(false);
       }
     });
@@ -159,16 +164,13 @@ test("footer preferences reflect consent and return keyboard focus", async ({ pa
   expect(
     await page.evaluate(() => document.documentElement.style.getPropertyValue("--consent-inset")),
   ).toBe("");
+  // Scroll to top makes way for the panel and comes back once it closes.
   const top = page.getByRole("button", { name: "Scroll to top", exact: true });
-  await expect(top).toBeVisible();
-  await expect
-    .poll(() =>
-      top.evaluate((element) => parseFloat(element.style.getPropertyValue("--consent-inset"))),
-    )
-    .toBeGreaterThan(0);
+  await expect(top).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await expect(trigger).toBeFocused();
+  await expect(top).toBeVisible();
   await trigger.click();
   await panel(page).getByRole("button", { name: "Save analytics preferences" }).click();
   await expect(trigger).toBeFocused();

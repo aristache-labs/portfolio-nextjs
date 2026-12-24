@@ -32,7 +32,9 @@ test("security headers cover public, private, API and missing routes", async ({ 
     );
     expect(headers["x-frame-options"], path).toBe("DENY");
     expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
-    expect(headers["permissions-policy"], path).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers["permissions-policy"], path).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    );
     expect(headers["cross-origin-opener-policy"], path).toBe("same-origin");
     expect(headers["cross-origin-resource-policy"], path).toBe("same-origin");
     expect(headers["cross-origin-embedder-policy"], path).toBeUndefined();
@@ -89,6 +91,8 @@ test("canonical, structured identity and discovery files agree", async ({ page, 
 });
 
 test("H1 displays the complete name and exposes it to assistive technology", async ({ page }) => {
+  // On portrait phones the rotate hint spends the first key press on closing itself.
+  await page.addInitScript(() => sessionStorage.setItem("aristache:rotate-hint", "1"));
   await page.goto("/");
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toHaveAccessibleName(new RegExp(SITE.name));
