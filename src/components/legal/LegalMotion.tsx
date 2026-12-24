@@ -41,17 +41,17 @@ function useLegalMobileReveal(ref: RefObject<HTMLElement | null>, enabled: boole
       },
       { rootMargin: "0px 0px -16px 0px", threshold: 0.05 },
     );
-    const focus = () => {
+    const focus = (event: FocusEvent) => {
+      // Pointer focus happens between down and up. Moving its target then cancels the click.
+      if (!(event.target instanceof Element) || !event.target.matches(":focus-visible")) return;
       node.dataset.legalReveal = "static";
       observer.disconnect();
     };
     observer.observe(node);
     node.addEventListener("focusin", focus);
-    node.addEventListener("pointerdown", focus);
     return () => {
       observer.disconnect();
       node.removeEventListener("focusin", focus);
-      node.removeEventListener("pointerdown", focus);
       delete node.dataset.legalReveal;
     };
   }, [enabled, ref]);

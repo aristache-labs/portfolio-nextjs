@@ -145,6 +145,7 @@ describe("mobile footer entrance", () => {
     render(<Harness />);
     const link = screen.getByRole("link");
     const part = link.closest("[data-footer-part]")!;
+    vi.spyOn(link, "matches").mockImplementation((selector) => selector === ":focus-visible");
     fireEvent.focusIn(link);
     act(() =>
       observers.get(part)!(
@@ -153,6 +154,16 @@ describe("mobile footer entrance", () => {
       ),
     );
     expect(part).toHaveAttribute("data-footer-reveal", "static");
+  });
+
+  it("keeps a pressed link in place so the tap still lands on it", () => {
+    render(<Harness />);
+    const link = screen.getByRole("link");
+    const part = link.closest("[data-footer-part]")!;
+    vi.spyOn(link, "matches").mockReturnValue(false);
+    fireEvent.pointerDown(link);
+    fireEvent.focusIn(link);
+    expect(part).toHaveAttribute("data-footer-reveal", "armed");
   });
 
   it("shows copyright and all other groups completely at the page end", () => {

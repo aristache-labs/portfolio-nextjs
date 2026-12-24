@@ -74,19 +74,26 @@ describe("mobile Contact arrivals", () => {
     expect(screen.getByRole("button")).toHaveAttribute("data-contact-reveal", "armed");
   });
 
-  it.each(["focus", "pointer"])(
-    "settles the whole form on %s and ignores queued observer callbacks",
-    (event) => {
-      render(<Form />);
-      const input = screen.getByRole("textbox");
-      const button = screen.getByRole("button");
-      if (event === "focus") fireEvent.focusIn(input);
-      else fireEvent.pointerDown(input);
-      intersect(button);
-      expect(input.parentElement).toHaveAttribute("data-contact-reveal", "static");
-      expect(button).toHaveAttribute("data-contact-reveal", "static");
-    },
-  );
+  it("settles the whole form on visible focus and ignores queued observer callbacks", () => {
+    render(<Form />);
+    const input = screen.getByRole("textbox");
+    const button = screen.getByRole("button");
+    vi.spyOn(input, "matches").mockImplementation((selector) => selector === ":focus-visible");
+    fireEvent.focusIn(input);
+    intersect(button);
+    expect(input.parentElement).toHaveAttribute("data-contact-reveal", "static");
+    expect(button).toHaveAttribute("data-contact-reveal", "static");
+  });
+
+  it("keeps a pressed control in place so the tap still lands on it", () => {
+    render(<Form />);
+    const button = screen.getByRole("button");
+    vi.spyOn(button, "matches").mockReturnValue(false);
+    intersect(button);
+    fireEvent.pointerDown(button);
+    fireEvent.focusIn(button);
+    expect(button).toHaveAttribute("data-contact-reveal", "play");
+  });
 
   it("keeps all content visible with reduced motion", () => {
     installMatchMedia({ [REDUCED_MOTION_QUERY]: true });

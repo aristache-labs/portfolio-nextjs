@@ -95,7 +95,7 @@ export function ContactArrival({
       target.dataset.contactReveal = "armed";
     });
     const stopSettling: Array<() => void> = [];
-    // Set by focus or a press on the form, not by an arrival settling: steps still below the fold
+    // Set by focus on the form, not by an arrival settling: steps still below the fold
     // must keep playing after the card itself has finished.
     let userSettled = false;
     const play = (target: HTMLElement) => {
@@ -134,7 +134,9 @@ export function ContactArrival({
       },
       { rootMargin: `0px 0px -${inset}px 0px`, threshold: 0.08 },
     );
-    const settle = () => {
+    const settle = (event: FocusEvent) => {
+      // Pointer focus happens between down and up. Moving its target then cancels the click.
+      if (!(event.target instanceof Element) || !event.target.matches(":focus-visible")) return;
       userSettled = true;
       targets.forEach((target) => {
         target.dataset.contactReveal = "static";
@@ -143,18 +145,16 @@ export function ContactArrival({
     };
     targets.forEach((target) => observer.observe(target));
     node.addEventListener("focusin", settle);
-    if (kind === "form") node.addEventListener("pointerdown", settle);
     return () => {
       gate.dispose();
       stopSettling.forEach((stop) => stop());
       observer.disconnect();
       node.removeEventListener("focusin", settle);
-      node.removeEventListener("pointerdown", settle);
       targets.forEach((target) => {
         delete target.dataset.contactReveal;
       });
     };
-  }, [mobile, mode, ready, kind, navigation.pending, navigation.replay]);
+  }, [mobile, mode, ready, navigation.pending, navigation.replay]);
   const content = (
     <RevealSequence.Provider
       value={

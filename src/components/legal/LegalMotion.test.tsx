@@ -107,8 +107,22 @@ describe("mobile legal motion", () => {
       </LegalReveal>,
     );
     const link = screen.getByRole("link");
+    vi.spyOn(link, "matches").mockImplementation((selector) => selector === ":focus-visible");
     fireEvent.focusIn(link);
     expect(link.parentElement).toHaveAttribute("data-legal-reveal", "static");
+  });
+
+  it("keeps a pressed legal link in place so the tap still lands on it", () => {
+    render(
+      <LegalReveal>
+        <a href="mailto:privacy@example.com">Contact</a>
+      </LegalReveal>,
+    );
+    const link = screen.getByRole("link");
+    vi.spyOn(link, "matches").mockReturnValue(false);
+    fireEvent.pointerDown(link);
+    fireEvent.focusIn(link);
+    expect(link.parentElement).toHaveAttribute("data-legal-reveal", "armed");
   });
 
   it("keeps legal content visible with reduced motion", () => {
