@@ -111,17 +111,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: chromium, args: --project=chromium }
-          - { name: webkit-1, args: --project=responsive-webkit --shard=1/8 --workers=1 }
-          - { name: webkit-2, args: --project=responsive-webkit --shard=2/8 --workers=1 }
-          - { name: webkit-3, args: --project=responsive-webkit --shard=3/8 --workers=1 }
-          - { name: webkit-4, args: --project=responsive-webkit --shard=4/8 --workers=1 }
-          - { name: webkit-5, args: --project=responsive-webkit --shard=5/8 --workers=1 }
-          - { name: webkit-6, args: --project=responsive-webkit --shard=6/8 --workers=1 }
-          - { name: webkit-7, args: --project=responsive-webkit --shard=7/8 --workers=1 }
-          - { name: webkit-8, args: --project=responsive-webkit --shard=8/8 --workers=1 }
-          - { name: mobile, args: --project=mobile-chromium --project=mobile-webkit --workers=1 }
-          - { name: production, args: --config=playwright.production.config.ts }
+          - { name: chromium, browsers: chromium, args: --project=chromium }
+          - { name: webkit-1, browsers: webkit, args: --project=responsive-webkit --shard=1/8 --workers=1 }
+          - { name: webkit-2, browsers: webkit, args: --project=responsive-webkit --shard=2/8 --workers=1 }
+          - { name: webkit-3, browsers: webkit, args: --project=responsive-webkit --shard=3/8 --workers=1 }
+          - { name: webkit-4, browsers: webkit, args: --project=responsive-webkit --shard=4/8 --workers=1 }
+          - { name: webkit-5, browsers: webkit, args: --project=responsive-webkit --shard=5/8 --workers=1 }
+          - { name: webkit-6, browsers: webkit, args: --project=responsive-webkit --shard=6/8 --workers=1 }
+          - { name: webkit-7, browsers: webkit, args: --project=responsive-webkit --shard=7/8 --workers=1 }
+          - { name: webkit-8, browsers: webkit, args: --project=responsive-webkit --shard=8/8 --workers=1 }
+          - { name: mobile, browsers: chromium webkit, args: --project=mobile-chromium --project=mobile-webkit --workers=1 }
+          - { name: production, browsers: chromium, args: --config=playwright.production.config.ts }
     services:
       postgres:
         image: postgres:16
@@ -169,8 +169,22 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://www.aristache.dev
           NEXT_PUBLIC_GTAG_ID: G-E2E000000
 
+      # The runner's default Ubuntu mirror sometimes slows to a few KB/s and held this step for up to
+      # 39 minutes. Give up after four and retry from the main archive; apt keeps finished downloads.
       - name: Install Playwright browsers
-        run: node node_modules/@playwright/test/cli.js install --with-deps chromium webkit
+        timeout-minutes: 15
+        env:
+          BROWSERS: ${{ matrix.browsers }}
+        run: |
+          cli=node_modules/@playwright/test/cli.js
+          for attempt in 1 2 3; do
+            if sudo timeout -k 10 240 "$(command -v node)" "$cli" install-deps $BROWSERS; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sudo dpkg --configure -a
+            sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' \
+              /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/* || true
+          done
+          node "$cli" install $BROWSERS
 
       - name: Run e2e tests
         run: bun run test:e2e ${{ matrix.args }}
