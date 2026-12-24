@@ -62,19 +62,25 @@ async function wheelTo(page: Page, id: string) {
 }
 
 async function wheelToBeginning(page: Page, id: string) {
-  const heading = page.locator(`#${id} h2`).first();
-  const distance = await heading.evaluate((node) => node.getBoundingClientRect().top - 110);
+  // Same start as useMobileSectionReset: the Experience heading is sticky in phone landscape, so its
+  // in-flow marker wins over the h2.
+  const marker = page.locator(`#${id} [data-section-reset-start]`);
+  const start = (await marker.count()) ? marker.first() : page.locator(`#${id} h2`).first();
+  const distance = await start.evaluate((node) => node.getBoundingClientRect().top - 110);
   // Mobile WebKit has no mouse wheel; a native scrollBy is the same input for these checks.
   await page.evaluate((top) => scrollBy({ top, behavior: "instant" }), distance);
   await expect
-    .poll(() => heading.evaluate((node) => Math.abs(node.getBoundingClientRect().top - 110)))
+    .poll(() => start.evaluate((node) => Math.abs(node.getBoundingClientRect().top - 110)))
     .toBeLessThan(8);
   await settleFrames(page);
 }
 
 for (const method of ["menu", "scroll"] as const) {
   test(`defers mobile resets until returning by ${method}`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === "chromium", "Mobile-only reset behavior");
+    test.skip(
+      ["chromium", "desktop"].includes(testInfo.project.name),
+      "Mobile-only reset behavior",
+    );
     // Nine paced menu glides, each several seconds long on a slow WebKit runner.
     test.setTimeout(180_000);
     // Cover paced menu transitions and returning through native scrolling.
