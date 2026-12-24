@@ -79,11 +79,9 @@ export function beginSectionNavigation(target: HTMLElement) {
     const node = listener.node();
     if (node && target.contains(node)) listener.notify(true);
   }
-  let finished = false;
-  const finish = (arrived = true) => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(watchdog);
+  let released = false;
+  const release = (arrived: boolean) => {
+    released = true;
     if (destination === target) destination = null;
     for (const listener of listeners) {
       const node = listener.node();
@@ -91,10 +89,20 @@ export function beginSectionNavigation(target: HTMLElement) {
     }
     completionListeners.forEach((listener) => listener(target, arrived));
   };
+  let finished = false;
+  const finish = (arrived = true) => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(watchdog);
+    if (!released) release(arrived);
+    // The jump outlived the watchdog. Its real landing still counts, or a section waiting for the
+    // reader to come back would never hear of it.
+    else if (arrived) completionListeners.forEach((listener) => listener(target, true));
+  };
   // While a jump is open, every section outside the destination holds its entrance back. If the
   // scroll driver never reports back (Lenis stopped mid-jump by an opened dialog, a very slow
   // device, a throttled tab), those sections would stay held for good. A jump takes at most about
-  // 4 seconds, so this ends it. Finishing is idempotent, so a driver that does report is unaffected.
-  const watchdog = setTimeout(() => finish(false), NAVIGATION_TIMEOUT);
+  // 4 seconds, so this ends it. A driver that lands later still reports its arrival.
+  const watchdog = setTimeout(() => release(false), NAVIGATION_TIMEOUT);
   return finish;
 }

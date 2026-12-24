@@ -1,6 +1,6 @@
 {
   "name": "portfolio-nextjs",
-  "version": "2.4.112",
+  "version": "2.4.113",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -H 192.168.1.104 -p 4000",
@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/jest-dom": "^6.10.0",
     "@testing-library/react": "^16.3.3",
